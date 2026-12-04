@@ -19,8 +19,11 @@ requests it makes:
   app's photo folder, replace data without passing verification, or crash the app.
 - The optional model download (`reader/ModelDownloader.kt`): pinned to a commit and a SHA-256.
 - Links the app opens (`util/WebLinks.kt`): only http and https pages.
-- The update check (`update/`): one request to GitHub's public API; the app never downloads or
-  installs an APK.
+- The update check (`update/`): one request to a fixed GitHub API address, no redirects followed.
+  Connecting and each read time out after 15 seconds, a 30-second deadline from the start is
+  checked between reads of the answer's body, and at most 64 KB of it is read. There is no hard
+  total. Only the version tag is read from the answer; the release page it offers is a fixed
+  address. The app never downloads or installs an APK.
 - Exported components. In the merged release manifest:
   - `MainActivity` is exported because the launcher must start it. It reads one extra, the id
     of a coffee to rate, which its own reminder notification sends, and drops every other extra

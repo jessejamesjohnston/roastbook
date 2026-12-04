@@ -83,6 +83,24 @@ class PermissionStateTest {
         assertEquals("package:${app.packageName}", intent.data.toString())
     }
 
+    @Test fun openNotificationSettingsGoesToThisAppsNotificationPage() {
+        PermissionAsks.openNotificationSettings(activity)
+        val intent = shadowOf(activity).nextStartedActivity
+        assertEquals(Settings.ACTION_APP_NOTIFICATION_SETTINGS, intent.action)
+        assertEquals(app.packageName, intent.getStringExtra(Settings.EXTRA_APP_PACKAGE))
+    }
+
+    @Test fun withoutANotificationPageItFallsBackToTheDetailsPage() {
+        shadowOf(app as android.app.Application).checkActivities(true)
+        // Only the details page exists on this device.
+        val details = android.content.ComponentName("com.android.settings", "com.android.settings.Details")
+        shadowOf(app.packageManager).addActivityIfNotPresent(details)
+        shadowOf(app.packageManager).addIntentFilterForActivity(details,
+            android.content.IntentFilter(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply { addCategory(android.content.Intent.CATEGORY_DEFAULT); addDataScheme("package") })
+        PermissionAsks.openNotificationSettings(activity)
+        assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, shadowOf(activity).nextStartedActivity.action)
+    }
+
     @Test fun theRememberedStateRefreshesWhenTheScreenResumes() {
         var ask: PermissionAskState? = null
         compose.setContent { ask = rememberPermissionAsk(camera) }

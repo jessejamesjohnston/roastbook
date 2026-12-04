@@ -299,17 +299,27 @@ and the `values-*` translations must agree (`LanguagesTest`).
 
 ## Update check
 
-Roastbook is distributed as an APK on GitHub, so Settings, About has a
-Check for updates row. `UpdateChecker` makes one unauthenticated GET to
+Roastbook is distributed as an APK on GitHub, so Settings, About has the
+house's two-target updates row (`TwoTargetSwitchRow`): selecting the row
+checks now, and the switch at its end turns on the weekly check.
+`UpdateChecker` makes one unauthenticated GET to
 `api.github.com/repos/jessejamesjohnston/roastbook/releases/latest` with a
-fixed `User-Agent` and no cookies, account, device or version, compares the
-tag with the installed `versionName` number by number (`AppVersion`), and,
-when the release is newer, opens the release page in a Custom Tab. The page
-address is built by the app, never taken from the response. The app never
-downloads or installs an APK itself, so it needs no install permission.
+fixed `User-Agent` and no cookies, account, device or version. It follows no
+redirect. Connecting and each read time out after 15 seconds, a 30-second
+deadline from the start is checked between reads of the answer's body, and at
+most 64 KB of it is read; there is no hard total. It compares only the tag with the installed `versionName` number by number
+(`AppVersion`). The answer goes to the Settings message bar (`MessageBar`,
+never a toast); a newer version carries "View release", the only way the
+release page opens. That address is built by the app, never taken from the
+response. The app never downloads or installs an APK itself, so it needs no
+install permission.
 
-The Check weekly switch below it is off by default. Turning it on arms a
-weekly WorkManager job (`WeeklyUpdateCheck`, network required) that runs the
-same check and posts one low-importance notification per new version;
-turning it off cancels the job. With the switch off, the app contacts GitHub
-only when the row is tapped.
+The switch is off by default and keeps the setting 0.4.1 stored. Turning it
+on shows one sentence about the notification under the row, with Not now and
+Continue; Android's question comes only from Continue. It arms a weekly
+WorkManager job (`WeeklyUpdateCheck`, network required) that runs the same
+check and posts one low-importance notification per new version, and asks
+GitHub nothing when notifications can't be shown (permission, the app's
+switch, or the "App updates" channel blocked). Turning it off cancels the
+job. With the switch off, the app contacts GitHub only when the row is
+selected.

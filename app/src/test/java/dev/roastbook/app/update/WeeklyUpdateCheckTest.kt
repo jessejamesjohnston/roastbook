@@ -70,6 +70,7 @@ class WeeklyUpdateCheckTest {
         assertEquals(WorkInfo.State.ENQUEUED, info.state)
         assertEquals(TimeUnit.DAYS.toMillis(7), info.periodicityInfo!!.repeatIntervalMillis)
         assertEquals(androidx.work.NetworkType.CONNECTED, info.constraints.requiredNetworkType)
+        assertEquals("the switch never starts a check: the first run is a week away", TimeUnit.DAYS.toMillis(7), info.initialDelayMillis)
         WeeklyUpdateCheck(context).sync(false)
         assertEquals(WorkInfo.State.CANCELLED, weeklyWork().single().state)
     }
@@ -94,13 +95,49 @@ class WeeklyUpdateCheckTest {
         assertEquals(2, server.requestCount)
     }
 
-    @Test fun withoutTheNotificationPermissionANewVersionStaysUnannouncedForALaterWeek() {
+    @Test fun withoutTheNotificationPermissionTheWeekAsksGitHubNothing() {
         shadowOf(context as android.app.Application).denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         runBlocking { prefs.setWeeklyUpdateCheck(true) }
         server.enqueue(release("v99.0.0"))
         assertEquals(ListenableWorker.Result.success(), runWorker())
+        assertEquals("nothing can be shown, so nothing is asked", 0, server.requestCount)
         assertTrue(notifications.isEmpty())
         assertEquals(null, runBlocking { prefs.current() }.lastAnnouncedVersion)
+    }
+
+    @Test fun withNotificationsTurnedOffForTheAppTheWeekAsksGitHubNothing() {
+        allowNotifications()
+        shadowOf(context.getSystemService(NotificationManager::class.java)).setNotificationsEnabled(false)
+        runBlocking { prefs.setWeeklyUpdateCheck(true) }
+        server.enqueue(release("v99.0.0"))
+        assertEquals(ListenableWorker.Result.success(), runWorker())
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test fun withOnlyTheUpdatesChannelBlockedTheWeekAsksNothingAndAnnouncesNothing() {
+        allowNotifications()
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(android.app.NotificationChannel(UpdateCheckWorker.CHANNEL, "App updates", NotificationManager.IMPORTANCE_NONE))
+        runBlocking { prefs.setWeeklyUpdateCheck(true) }
+        server.enqueue(release("v99.0.0"))
+        assertEquals(ListenableWorker.Result.success(), runWorker())
+        assertEquals(0, server.requestCount)
+        assertTrue(notifications.isEmpty())
+        assertEquals(null, runBlocking { prefs.current() }.lastAnnouncedVersion)
+    }
+
+    @Test fun aSwitchThatWasOnBeforeThisVersionStaysOnAndArmsTheJob() {
+        // 0.4.1 stored the switch under the same key; nothing to migrate, and nothing is reset.
+        WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        runBlocking { prefs.setWeeklyUpdateCheck(true) }
+        val stored = runBlocking { prefs.current() }.weeklyUpdateCheck
+        assertTrue(stored)
+        WeeklyUpdateCheck(context).sync(stored)
+        val armed = weeklyWork().single()
+        assertEquals(WorkInfo.State.ENQUEUED, armed.state)
+        // A later start (or a second switch-on) keeps the job already armed and its week.
+        WeeklyUpdateCheck(context).sync(true)
+        assertEquals(armed.id, weeklyWork().single().id)
     }
 
     @Test fun nothingNewOrAFailedCheckPostsNothingAndWaitsForNextWeek() {

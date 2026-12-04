@@ -25,6 +25,8 @@ import dev.roastbook.app.R
 import dev.roastbook.app.data.backup.NO_SPACE_ERROR
 import dev.roastbook.app.data.prefs.UserSettings
 import dev.roastbook.app.ui.theme.RoastbookTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -513,13 +515,32 @@ class SettingsScreenTest {
     @Test fun afterNotNowOnTheWeeklyCheckTheRowNamesRemindersAndTheUpdateNotice() {
         androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(context)
         showAsking()
-        text(R.string.update_weekly).performScrollTo().performClick()
+        weeklySwitch().performScrollTo().performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText(str(R.string.permission_not_now)).fetchSemanticsNodes().isNotEmpty() }
-        text(R.string.permission_not_now).performClick()
+        text(R.string.permission_not_now).performScrollTo().performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText(offLine(R.string.notif_off_reminders, R.string.notif_off_update)).fetchSemanticsNodes().isNotEmpty()
         }
         assertTrue("nothing was asked", launched.isEmpty())
+    }
+
+    /** Android 12 has no question to ask: notifications off in Android's settings show the row with Open Settings. */
+    @Test @Config(sdk = [31]) fun beforeAndroid13NotificationsTurnedOffShowTheRowWithOpenSettings() {
+        for (c in listOf(context, compose.activity)) shadowOf(c.getSystemService(android.app.NotificationManager::class.java)).setNotificationsEnabled(false)
+        runBlocking { rig.graph.userPrefs.setWeeklyUpdateCheck(true) }
+        show()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(offLine(R.string.notif_off_reminders, R.string.notif_off_update)).fetchSemanticsNodes().isNotEmpty() }
+        text(R.string.update_ask).assertDoesNotExist()
+        text(R.string.permission_open_settings).performClick()
+        val opened = shadowOf(compose.activity).nextStartedActivity
+        assertEquals("the app's notification settings", android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS, opened.action)
+        assertEquals(context.packageName, opened.getStringExtra(android.provider.Settings.EXTRA_APP_PACKAGE))
+    }
+
+    @Test @Config(sdk = [31]) fun beforeAndroid13WithNotificationsOnNothingShows() {
+        runBlocking { rig.graph.userPrefs.setWeeklyUpdateCheck(true) }
+        show()
+        compose.onAllNodesWithText(offLine(R.string.notif_off_reminders, R.string.notif_off_update)).assertCountEquals(0)
     }
 
     @Test fun aRunningDownloadIsNamedToo() {
@@ -720,7 +741,7 @@ class SettingsScreenTest {
             str(browser, str(R.string.settings_privacy_policy), str(R.string.about_privacy_hint).removeSuffix(".")),
             str(R.string.about_row, str(R.string.settings_licenses), str(R.string.about_licenses_hint)),
             str(browser, str(R.string.about_license), str(R.string.about_license_hint)),
-            str(R.string.about_row, str(R.string.update_check), str(R.string.update_check_hint)),
+            "${str(R.string.update_check)}, ${str(R.string.update_idle_off)}",
             str(browser, str(R.string.about_help), str(R.string.about_help_hint)),
             str(R.string.about_opens_email, str(R.string.about_contact), str(R.string.about_contact_address)),
         )
@@ -743,41 +764,94 @@ class SettingsScreenTest {
         assertEquals(str(R.string.about_maker_url), shadowOf(compose.activity).nextStartedActivity.dataString)
     }
 
-    private fun updateRow() = aboutRow(R.string.update_check, R.string.update_check_hint, R.string.about_row)
-    /** Waits until the update row's second line reads [line] (the row is one TalkBack description). */
-    private fun waitForUpdateLine(line: String) = eventually {
-        compose.onAllNodes(hasContentDescription(str(R.string.about_row, str(R.string.update_check), line.removeSuffix(".")))).fetchSemanticsNodes().isNotEmpty()
+    /** The updates row: one button whose description is its title and its line (rule 35). */
+    private fun updateRow(line: Int = R.string.update_idle_off) =
+        compose.onNode(hasContentDescription("${str(R.string.update_check)}, ${str(line)}")).performScrollTo()
+    /** The switch at the row's end: its own stop, "Check weekly". */
+    private fun weeklySwitch() = compose.onNode(hasContentDescription(str(R.string.update_weekly)))
+    private fun waitForBar(message: String) = eventually { compose.onAllNodesWithText(message).fetchSemanticsNodes().isNotEmpty() }
+    /** Closes the bar, which can sit over the row once it is scrolled to the bottom edge. */
+    private fun closeBar() {
+        compose.onNode(hasContentDescription(str(R.string.action_close))).performClick()
+        compose.waitForIdle()
     }
 
-    @Test fun checkingForUpdatesFindsANewerReleaseAndOpensItsPage() {
+    @Test fun aNewerReleaseIsAnnouncedInTheMessageBarAndOpensOnlyFromViewRelease() {
         rig.server.enqueue(MockResponse().setBody("""{"tag_name":"v99.0.0"}"""))
         show()
         updateRow().performClick()
-        waitForUpdateLine(str(R.string.update_available_hint, "99.0.0"))
-        eventually { shadowOf(compose.activity).peekNextStartedActivity() != null }
+        waitForBar(str(R.string.update_available, "99.0.0"))
+        updateRow().assertExists() // the line went back to explaining the row; the answer is only in the bar
+        assertNull("nothing opens by itself", shadowOf(compose.activity).peekNextStartedActivity())
+        text(R.string.update_view_release).performClick()
         assertEquals(dev.roastbook.app.update.UpdateChecker.RELEASES_PAGE, shadowOf(compose.activity).nextStartedActivity.dataString)
         assertEquals("/repos/jessejamesjohnston/roastbook/releases/latest", rig.server.takeRequest(5, TimeUnit.SECONDS)!!.path)
     }
 
-    @Test fun checkingForUpdatesSaysSoWhenThisIsTheLatestOrNothingIsPublished() {
+    @Test fun theBarSaysSoWhenThisIsTheLatestNothingIsPublishedOrGitHubFailed() {
         val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0"
         rig.server.enqueue(MockResponse().setBody("""{"tag_name":"v$version"}"""))
         rig.server.enqueue(MockResponse().setResponseCode(404))
+        rig.server.enqueue(MockResponse().setResponseCode(500))
         show()
         updateRow().performClick()
-        waitForUpdateLine(str(R.string.update_latest))
-        compose.onNode(hasContentDescription(str(R.string.about_row, str(R.string.update_check), str(R.string.update_latest).removeSuffix("."))))
-            .performScrollTo().performClick()
-        waitForUpdateLine(str(R.string.update_no_release))
+        waitForBar(str(R.string.update_latest))
+        closeBar()
+        updateRow().performClick()
+        waitForBar(str(R.string.update_no_release))
+        closeBar()
+        updateRow().performClick()
+        waitForBar(str(R.string.update_failed))
+        closeBar()
+        eventually { compose.onAllNodesWithText(str(R.string.update_failed)).fetchSemanticsNodes().isEmpty() }
         assertNull("nothing opens without a newer release", shadowOf(compose.activity).peekNextStartedActivity())
+    }
+
+    @Test fun noConnectionSaysSoInTheBar() {
+        rig.server.shutdown()
+        show()
+        updateRow().performClick()
+        waitForBar(str(R.string.update_offline))
+    }
+
+    @Test fun theRowChecksAndNeverFlipsTheSwitchAndTheSwitchNeverChecks() {
+        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        rig.server.enqueue(MockResponse().setResponseCode(404))
+        show()
+        updateRow().performClick()
+        waitForBar(str(R.string.update_no_release))
+        closeBar()
+        weeklySwitch().assertIsOff()
+        assertEquals(1, rig.server.requestCount)
+        weeklySwitch().performClick()
+        eventually { runBlocking { rig.graph.userPrefs.current() }.weeklyUpdateCheck }
+        updateRow(R.string.update_idle_on).assertExists()
+        assertEquals("the switch asks GitHub nothing", 1, rig.server.requestCount)
+    }
+
+    @Test fun aSecondPressWhileCheckingIsIgnored() {
+        rig.server.enqueue(MockResponse().setResponseCode(404).setHeadersDelay(1, TimeUnit.SECONDS))
+        rig.server.enqueue(MockResponse().setResponseCode(404))
+        show()
+        updateRow().performClick()
+        updateRow(R.string.update_checking).performClick()
+        waitForBar(str(R.string.update_no_release))
+        assertEquals(1, rig.server.requestCount)
+    }
+
+    @Test fun aSwitchThatWasOnBeforeShowsOn() {
+        runBlocking { rig.graph.userPrefs.setWeeklyUpdateCheck(true) }
+        show()
+        weeklySwitch().performScrollTo().assertIsOn()
+        updateRow(R.string.update_idle_on).assertExists()
     }
 
     @Test fun theWeeklyCheckStartsOffAndItsSwitchIsStoredAndArmsTheJob() {
         androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(context)
         show()
-        text(R.string.update_weekly).performScrollTo().assertIsOff().performClick()
+        weeklySwitch().performScrollTo().assertIsOff().performClick()
         eventually { runBlocking { rig.graph.userPrefs.current() }.weeklyUpdateCheck }
-        text(R.string.update_weekly).assertIsOn()
+        weeklySwitch().assertIsOn()
         eventually {
             androidx.work.WorkManager.getInstance(context).getWorkInfosForUniqueWork(dev.roastbook.app.update.WeeklyUpdateCheck.WORK_NAME).get()
                 .any { it.state == androidx.work.WorkInfo.State.ENQUEUED }
@@ -797,8 +871,12 @@ class SettingsScreenTest {
         }
     }
 
+    /** Whether the Settings screen is shown; turning it off and on is leaving and coming back. */
+    private var onSettings by androidx.compose.runtime.mutableStateOf(true)
+
     private fun showAsking() {
         compose.setContent {
+            if (!onSettings) return@setContent
             androidx.compose.runtime.CompositionLocalProvider(
                 androidx.activity.compose.LocalActivityResultRegistryOwner provides object : androidx.activity.result.ActivityResultRegistryOwner {
                     override val activityResultRegistry = grantingRegistry
@@ -813,31 +891,61 @@ class SettingsScreenTest {
     @Test fun theWeeklyCheckSaysWhyBeforeAndroidAsksForNotifications() {
         androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(context)
         showAsking()
-        text(R.string.update_weekly).performScrollTo().performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText(str(R.string.notif_reason_update_title)).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(androidx.compose.ui.test.isDialog()).assertExists()
+        weeklySwitch().performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(str(R.string.update_ask)).fetchSemanticsNodes().isNotEmpty() }
         assertTrue("nothing asked while the reason shows", launched.isEmpty())
         fun box(id: Int) = compose.onNodeWithText(str(id)).fetchSemanticsNode().boundsInRoot
-        val reason = box(R.string.notif_why_update)
+        val reason = box(R.string.update_ask)
         val notNow = box(R.string.permission_not_now)
         val go = box(R.string.permission_continue)
         assertTrue("actions under the reason", notNow.top >= reason.bottom && go.top >= reason.bottom)
         assertTrue("Not now, then Continue at the end", notNow.right <= go.left && kotlin.math.abs(notNow.center.y - go.center.y) < 2f)
-        text(R.string.permission_continue).performClick()
+        text(R.string.permission_continue).performScrollTo().performClick()
         eventually { launched == listOf<Any?>(android.Manifest.permission.POST_NOTIFICATIONS) }
-        text(R.string.notif_why_update).assertDoesNotExist()
+        text(R.string.update_ask).assertDoesNotExist()
         eventually { runBlocking { rig.graph.userPrefs.current() }.weeklyUpdateCheck }
     }
 
     @Test fun notNowOnTheWeeklyReasonAsksNothingAndLeavesTheCheckOn() {
         androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(context)
         showAsking()
-        text(R.string.update_weekly).performScrollTo().performClick()
+        weeklySwitch().performScrollTo().performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText(str(R.string.permission_not_now)).fetchSemanticsNodes().isNotEmpty() }
-        text(R.string.permission_not_now).performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText(str(R.string.notif_why_update)).fetchSemanticsNodes().isEmpty() }
+        text(R.string.permission_not_now).performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(str(R.string.update_ask)).fetchSemanticsNodes().isEmpty() }
         assertTrue(launched.isEmpty())
         eventually { runBlocking { rig.graph.userPrefs.current() }.weeklyUpdateCheck }
+    }
+
+    @Test fun aSentenceLeftUnansweredShowsAgainOnTheNextVisit() {
+        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        showAsking()
+        weeklySwitch().performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(str(R.string.update_ask)).fetchSemanticsNodes().isNotEmpty() }
+        eventually { runBlocking { rig.graph.userPrefs.current() }.weeklyUpdateCheck }
+        // The person leaves Settings without an answer, then comes back.
+        compose.runOnIdle { onSettings = false }
+        compose.waitForIdle()
+        text(R.string.update_ask).assertDoesNotExist()
+        compose.runOnIdle { onSettings = true }
+        compose.waitForIdle()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(str(R.string.update_ask)).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(launched.isEmpty())
+    }
+
+    @Test fun afterNotNowTurningTheSwitchOffAndOnBringsTheSentenceBack() {
+        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        showAsking()
+        weeklySwitch().performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(str(R.string.permission_not_now)).fetchSemanticsNodes().isNotEmpty() }
+        text(R.string.permission_not_now).performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(str(R.string.update_ask)).fetchSemanticsNodes().isEmpty() }
+        weeklySwitch().performScrollTo().performClick()
+        eventually { !runBlocking { rig.graph.userPrefs.current() }.weeklyUpdateCheck }
+        text(R.string.update_ask).assertDoesNotExist()
+        weeklySwitch().performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(str(R.string.update_ask)).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(launched.isEmpty())
     }
 
     /**

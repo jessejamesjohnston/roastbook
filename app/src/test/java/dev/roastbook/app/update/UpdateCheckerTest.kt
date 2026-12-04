@@ -8,9 +8,18 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
-/** One GET to GitHub's latest-release endpoint, what each answer means, and what the request carries. */
+/**
+ * One GET to GitHub's latest-release endpoint, what each answer means, and what the request carries.
+ * Under Robolectric for android.util.Log, which the checker writes to on each failure.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = android.app.Application::class)
 class UpdateCheckerTest {
     private val server = MockWebServer().apply { start() }
     private val checker = UpdateChecker().apply { apiBase = server.url("/").toString() }
@@ -71,6 +80,27 @@ class UpdateCheckerTest {
         assertFalse("no app version in any header: $headers", headers.contains("0.3.5"))
         val names = r.headers.names().map { it.lowercase() }.toSet()
         assertEquals("only transport headers and the two we set", emptySet<String>(), names - setOf("accept", "user-agent", "host", "connection", "accept-encoding"))
+    }
+
+    @Test fun aRedirectIsNotFollowed() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", server.url("/elsewhere").toString()))
+        server.enqueue(release("v9.0.0"))
+        assertEquals(UpdateCheckResult.Failed, checker.check("0.3.5"))
+        assertEquals("only the one address was asked", 1, server.requestCount)
+    }
+
+    @Test fun anAnswerLargerThanAReleaseIsAFailedCheck() = runBlocking {
+        val padding = "x".repeat(UpdateChecker.MAX_ANSWER_BYTES)
+        server.enqueue(MockResponse().setBody("""{"tag_name":"v9.0.0","body":"$padding"}"""))
+        assertEquals(UpdateCheckResult.Failed, checker.check("0.3.5"))
+    }
+
+    @Test fun anAnswerStillArrivingAtTheTimeLimitIsAFailedCheckAsInBookmend() = runBlocking {
+        checker.totalSeconds = 1
+        server.enqueue(release("v9.0.0").throttleBody(8, 1, TimeUnit.SECONDS))
+        val started = System.nanoTime()
+        assertEquals(UpdateCheckResult.Failed, checker.check("0.3.5"))
+        assertTrue("stopped near the limit", System.nanoTime() - started < TimeUnit.SECONDS.toNanos(5))
     }
 
     @Test fun theReleasePageIsBuiltByTheAppNotTakenFromTheResponse() {

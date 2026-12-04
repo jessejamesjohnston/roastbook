@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,7 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -28,17 +29,16 @@ import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,11 +67,8 @@ import dev.roastbook.app.ui.components.NOTIFICATION_PERMISSION
 import dev.roastbook.app.ui.components.NotificationReason
 import dev.roastbook.app.ui.components.PermissionAsk
 import dev.roastbook.app.ui.components.PermissionAskState
-import dev.roastbook.app.ui.components.PermissionReasonDialog
 import dev.roastbook.app.ui.components.rememberPermissionAsk
 import dev.roastbook.app.ui.theme.RowTitleStyle
-import dev.roastbook.app.update.UpdateCheckResult
-import dev.roastbook.app.update.UpdateChecker
 
 /**
  * The About card and the copyright line under it. The first block is shared by every Merriment Labs
@@ -86,7 +83,6 @@ internal fun AboutCard(
     update: UpdateUi = UpdateUi(),
     weeklyCheck: Boolean = false,
     onCheckForUpdates: () -> Unit = {},
-    onUpdatePageOpened: () -> Unit = {},
     onWeeklyCheck: (Boolean) -> Unit = {},
     // Shared with Settings' notifications row, so a Not now here shows there at once.
     notifAsk: PermissionAskState = rememberPermissionAsk(NOTIFICATION_PERMISSION),
@@ -101,36 +97,23 @@ internal fun AboutCard(
         if (!opened) aboutMessage = R.string.about_no_browser to url
     }
     // Turning on the weekly check asks for the notification permission it needs to tell anyone
-    // anything (Android 13+), unless Android would no longer show the dialog. The switch turns on
+    // anything (Android 13+), unless Android would no longer show its question. The switch turns on
     // whatever the answer.
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> notifAsk.answered(granted) }
-    // The reason shows first, in the same dialog as every other ask; Android's question follows Continue.
-    var explainWeekly by rememberSaveable { mutableStateOf(false) }
+    // The sentence shows first, under the row; Android's question follows Continue (rule 17).
+    // Turning the switch on shows it while Android would still ask, as often as the switch is
+    // turned on. Left unanswered (the person went away from Settings), it shows again on the next
+    // visit while Android has never asked; after Not now it waits for the switch to be turned on again.
+    var turnedOnHere by rememberSaveable { mutableStateOf(false) }
+    var answeredHere by rememberSaveable { mutableStateOf(false) }
+    val askable = Build.VERSION.SDK_INT >= 33 && (notifAsk.value == PermissionAsk.FIRST_ASK || notifAsk.value == PermissionAsk.ASK_AGAIN)
+    val leftUnanswered = notifAsk.value == PermissionAsk.FIRST_ASK && !notifAsk.declined && !notifAsk.declined(NotificationReason.UPDATE)
+    val askWeekly = weeklyCheck && askable && !answeredHere && (turnedOnHere || leftUnanswered)
     fun setWeekly(on: Boolean) {
         onWeeklyCheck(on)
-        if (!on || Build.VERSION.SDK_INT < 33) return
-        notifAsk.refresh()
-        val askable = notifAsk.value == PermissionAsk.FIRST_ASK || notifAsk.value == PermissionAsk.ASK_AGAIN
-        // After Not now the reason doesn't come back; Settings' notifications row says what can't show.
-        if (askable && !notifAsk.declined(NotificationReason.UPDATE)) explainWeekly = true
-    }
-    if (explainWeekly) {
-        PermissionReasonDialog(
-            title = stringResource(R.string.notif_reason_update_title), reason = stringResource(R.string.notif_why_update),
-            onContinue = {
-                explainWeekly = false
-                notifAsk.markAsked()
-                notifPermission.launch(NOTIFICATION_PERMISSION)
-            },
-            onNotNow = { explainWeekly = false; notifAsk.decline(NotificationReason.UPDATE) },
-        )
-    }
-    // A check that found a newer version opens the release page once.
-    LaunchedEffect(update.openPage) {
-        if (update.openPage) {
-            onUpdatePageOpened()
-            openPage(UpdateChecker.RELEASES_PAGE)
-        }
+        turnedOnHere = on
+        answeredHere = false
+        if (on) notifAsk.refresh()
     }
 
     RowsCard(title = stringResource(R.string.settings_about)) {
@@ -156,10 +139,33 @@ internal fun AboutCard(
         AboutRow(Icons.Outlined.Gavel, stringResource(R.string.about_license), stringResource(R.string.about_license_hint),
             AboutRowKind.BROWSER) { openPage(licenseUrl) }
         RowDivider()
-        AboutRow(Icons.Outlined.SystemUpdate, stringResource(R.string.update_check), updateSubtitle(update),
-            AboutRowKind.ACTION, onClick = { if (!update.checking) onCheckForUpdates() })
-        AboutSwitchRow(Icons.Outlined.Schedule, stringResource(R.string.update_weekly), stringResource(R.string.update_weekly_hint),
-            weeklyCheck, ::setWeekly)
+        // Rule 35: the row checks now, the switch at its end checks weekly; the answer goes to the message bar.
+        TwoTargetSwitchRow(
+            icon = Icons.Outlined.SystemUpdate,
+            title = stringResource(R.string.update_check),
+            subtitle = stringResource(
+                when {
+                    update.checking -> R.string.update_checking
+                    weeklyCheck -> R.string.update_idle_on
+                    else -> R.string.update_idle_off
+                },
+            ),
+            // A second press while a check runs does nothing.
+            onClick = { if (!update.checking) onCheckForUpdates() },
+            checked = weeklyCheck,
+            onCheckedChange = ::setWeekly,
+            switchLabel = stringResource(R.string.update_weekly),
+        )
+        if (askWeekly) {
+            WeeklyAsk(
+                onNotNow = { answeredHere = true; notifAsk.decline(NotificationReason.UPDATE) },
+                onContinue = {
+                    answeredHere = true
+                    notifAsk.markAsked()
+                    notifPermission.launch(NOTIFICATION_PERMISSION)
+                },
+            )
+        }
         RowDivider()
         val supportUrl = stringResource(R.string.support_url)
         AboutRow(Icons.AutoMirrored.Outlined.HelpOutline, stringResource(R.string.about_help), stringResource(R.string.about_help_hint),
@@ -197,39 +203,15 @@ internal fun ReplayIntroCard(onReplayIntro: () -> Unit) {
     }
 }
 
-/** The update row's second line: what it does, that it is checking, or what the last check found. */
+/** The sentence before Android's notification question, with Not now and Continue at its end (rule 17). */
 @Composable
-private fun updateSubtitle(update: UpdateUi): String = when {
-    update.checking -> stringResource(R.string.update_checking)
-    else -> when (val r = update.result) {
-        null -> stringResource(R.string.update_check_hint)
-        is UpdateCheckResult.Available -> stringResource(R.string.update_available_hint, r.version)
-        UpdateCheckResult.UpToDate -> stringResource(R.string.update_latest)
-        UpdateCheckResult.NoRelease -> stringResource(R.string.update_no_release)
-        UpdateCheckResult.Offline -> stringResource(R.string.update_offline)
-        UpdateCheckResult.Failed -> stringResource(R.string.update_failed)
-    }
-}
-
-/** An About row with a switch: the whole row toggles it, and TalkBack reads it as one switch. */
-@Composable
-private fun AboutSwitchRow(icon: ImageVector, title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp)
-            .focusRing().toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
-            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, contentDescription = null, tint = muted, modifier = Modifier.size(24.dp))
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = RowTitleStyle, color = MaterialTheme.colorScheme.onSurface)
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = muted)
+private fun WeeklyAsk(onNotNow: () -> Unit, onContinue: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(start = 56.dp, end = 16.dp, bottom = 8.dp)) {
+        Text(stringResource(R.string.update_ask), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+            TextButton(onClick = onNotNow, modifier = Modifier.focusRing(CircleShape)) { Text(stringResource(R.string.permission_not_now)) }
+            Button(onClick = onContinue, modifier = Modifier.focusRing(CircleShape, onFill = true)) { Text(stringResource(R.string.permission_continue)) }
         }
-        Spacer(Modifier.width(8.dp))
-        // The row carries the toggle; the switch only shows its state.
-        Switch(checked = checked, onCheckedChange = null)
     }
 }
 
@@ -242,13 +224,13 @@ private fun RowsCard(title: String, content: @Composable () -> Unit) {
     }
 }
 
-private enum class AboutRowKind { BROWSER, EMAIL, IN_APP, ACTION }
+private enum class AboutRowKind { BROWSER, EMAIL, IN_APP }
 
 /**
  * An About row: a leading outline icon, title and subtitle, and a trailing sign of where it goes
  * (an arrow out of the app for a web page or an email, a chevron for a screen inside the app).
  * TalkBack reads "title, subtitle, opens in browser" (or "opens email"), or "title, subtitle,
- * button" for a screen inside the app or an action in place (the update check).
+ * button" for a screen inside the app.
  */
 @Composable
 private fun AboutRow(icon: ImageVector, title: String, subtitle: String, kind: AboutRowKind, onClick: () -> Unit) {
@@ -257,12 +239,12 @@ private fun AboutRow(icon: ImageVector, title: String, subtitle: String, kind: A
     val description = when (kind) {
         AboutRowKind.BROWSER -> stringResource(R.string.about_opens_browser, title, spoken)
         AboutRowKind.EMAIL -> stringResource(R.string.about_opens_email, title, spoken)
-        AboutRowKind.IN_APP, AboutRowKind.ACTION -> stringResource(R.string.about_row, title, spoken)
+        AboutRowKind.IN_APP -> stringResource(R.string.about_row, title, spoken)
     }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp)
-            .focusRing().clickable(role = if (kind == AboutRowKind.IN_APP || kind == AboutRowKind.ACTION) Role.Button else null, onClick = onClick)
+            .focusRing().clickable(role = if (kind == AboutRowKind.IN_APP) Role.Button else null, onClick = onClick)
             // The children's own text is replaced by one description; click and role stay on the row.
             .clearAndSetSemantics { contentDescription = description }
             .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
@@ -276,13 +258,11 @@ private fun AboutRow(icon: ImageVector, title: String, subtitle: String, kind: A
         }
         Spacer(Modifier.width(8.dp))
         when (kind) {
-            AboutRowKind.ACTION -> Unit // an action in place: no sign of going anywhere
             AboutRowKind.IN_APP ->
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = muted, modifier = Modifier.size(24.dp))
-            AboutRowKind.BROWSER, AboutRowKind.EMAIL -> {
+            // At the row's 8dp end padding, as in Ducky, so its edge meets the updates switch's.
+            AboutRowKind.BROWSER, AboutRowKind.EMAIL ->
                 Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, tint = muted, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(2.dp))
-            }
         }
     }
 }

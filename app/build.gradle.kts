@@ -43,8 +43,8 @@ android {
         applicationId = "com.merrimentlabs.roastbook"
         minSdk = 31
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.4.1"
+        versionCode = 11
+        versionName = "0.4.2"
     }
 
     signingConfigs {

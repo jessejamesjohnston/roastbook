@@ -273,17 +273,18 @@ internal data class NotificationNeeds(val reminders: Boolean, val updateNotice: 
 
 /**
  * When notifications are off and the person said no to Android or Not now to a reason (Android
- * 13+), a tonal row says what can't show, naming whichever parts are in use (reminders, the update
+ * 13+), or, below Android 13, whenever the app's notifications are off in Android's settings, a tonal row says what can't show, naming whichever parts are in use (reminders, the update
  * notice, the download's progress), with the way back: "Allow notifications" opens Android's
  * dialog while it still asks; once refused for good, "Open Settings" opens the app's page there.
  * Nothing shows before any answer, once allowed, or when nothing needs notifications.
  */
 @Composable
 internal fun NotificationsOffRow(needs: NotificationNeeds, ask: PermissionAskState) {
-    if (Build.VERSION.SDK_INT < 33) return
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> ask.answered(granted) }
     val context = LocalContext.current
-    val answered = ask.value == PermissionAsk.ASK_AGAIN || ask.value == PermissionAsk.BLOCKED ||
+    // Below Android 13 there is no question to ask: notifications are on or off in Android's settings.
+    val beforeAsks = Build.VERSION.SDK_INT < 33
+    val answered = if (beforeAsks) !ask.notificationsEnabled else ask.value == PermissionAsk.ASK_AGAIN || ask.value == PermissionAsk.BLOCKED ||
         (ask.value == PermissionAsk.FIRST_ASK && ask.declined)
     if (!answered || !needs.any) return
     val names = buildList {
@@ -306,8 +307,8 @@ internal fun NotificationsOffRow(needs: NotificationNeeds, ask: PermissionAskSta
             stringResource(R.string.settings_notifications_off, list), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.weight(1f),
         )
-        if (ask.value == PermissionAsk.BLOCKED) {
-            TextButton(modifier = Modifier.focusRing(CircleShape), onClick = { PermissionAsks.openAppSettings(context) }) {
+        if (beforeAsks || ask.value == PermissionAsk.BLOCKED) {
+            TextButton(modifier = Modifier.focusRing(CircleShape), onClick = { PermissionAsks.openNotificationSettings(context) }) {
                 Text(stringResource(R.string.permission_open_settings))
             }
         } else {

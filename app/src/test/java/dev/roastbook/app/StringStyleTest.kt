@@ -174,6 +174,27 @@ class StringStyleTest {
         if (problems.isNotEmpty()) fail("Strings that break the wording rules:\n" + problems.joinToString("\n"))
     }
 
+    /** The updates row and its message bar read word for word as in every Merriment Labs app (rule 35). */
+    @Test fun theUpdateStringsAreTheHouseWords() {
+        val byName = allEntries().associate { it.name to it.text }
+        val house = mapOf(
+            "update_check" to "Check for updates",
+            "update_weekly" to "Check weekly",
+            "update_idle_off" to "Select to check now. The switch checks weekly.",
+            "update_idle_on" to "Checks weekly. Select to check now.",
+            "update_checking" to "Checking GitHub…",
+            "update_available" to "Version %1\$s is available",
+            "update_view_release" to "View release",
+            "update_latest" to "You have the latest version",
+            "update_no_release" to "No release is published yet",
+            "update_offline" to "Couldn't reach GitHub. Check your connection and try again.",
+            "update_failed" to "GitHub didn't answer with a release. Try again later.",
+            "update_ask" to "Roastbook tells you about a new version with a notification. Allow notifications so it can show.",
+            "action_close" to "Close",
+        )
+        for ((name, words) in house) assertEquals(name, words, byName[name])
+    }
+
     @Test fun everyAllowlistEntryNamesAStringAndSaysWhy() {
         val names = allEntries().map { it.name }.toSet()
         for ((key, reason) in ALLOWED) {

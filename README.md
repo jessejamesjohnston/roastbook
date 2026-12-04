@@ -78,7 +78,7 @@ These are all the places the app itself contacts, and when:
 | Google's ML Kit and Play services | Always; it cannot be turned off | Diagnostic and usage metrics with identifiers for the device and installation. Google's list of that data contains no photos or text. |
 | `generativelanguage.googleapis.com` | Only if you add your own Gemini API key | Under your key: the photos and recognized text of a bag the device could not read, and the roaster's and coffee's names when you tap Look up roaster. |
 | `huggingface.co` (and the download servers it redirects to) | Only when you download the optional on-device reader | A request for the model file. |
-| `api.github.com` | When you tap Check for updates, or weekly if you turn that on | A request for the latest release, with no account, device or app details. |
+| `api.github.com` | When you select Check for updates, or weekly if you turn on its switch | A request for the latest release, with no account, device or app details. |
 
 Links you tap (a roaster's site, a product page, a web search for the roaster, the release page,
 the help and privacy pages) open in your browser; the app does not fetch them. The
@@ -105,8 +105,8 @@ same value in lowercase without colons, on the line `Signer #1 certificate SHA-2
 
 `d879ad139076d992d637cfa9e3a46c842c9ce1990aac2ab65b0fd76e977638e1`
 
-To hear about new versions: tap Settings, About, Check for updates (or turn on Check weekly
-below it), add this repository to [Obtainium](https://github.com/ImranR98/Obtainium), or watch
+To hear about new versions: select Settings, About, Check for updates (or turn on the switch at
+the end of that row to check weekly), add this repository to [Obtainium](https://github.com/ImranR98/Obtainium), or watch
 the repository's releases on GitHub.
 
 What the phone brings matters for reading bags. Phones whose system offers Gemini Nano read
@@ -200,7 +200,7 @@ Not planned:
 - Brew-by-brew logging. Roastbook keeps one rating per bag.
 - Sharing or social features, and ordering from inside the app.
 - Analytics, or an iOS version.
-- Downloading or installing updates from inside the app. The update check only opens the release
+- Downloading or installing updates from inside the app. The update check only offers the release
   page.
 
 ## Contributing

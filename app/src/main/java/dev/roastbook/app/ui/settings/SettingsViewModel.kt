@@ -41,10 +41,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.NonCancellable
 
 /**
- * The About card's update row: whether a check is running, what the last one found, and whether the
- * release page should open now (set once per check that found a newer version).
+ * The About card's update row: whether a check is running, and the answer of the last one until the
+ * screen has put it in its message bar. [answerId] tells two equal answers apart, so a repeat shows again.
  */
-data class UpdateUi(val checking: Boolean = false, val result: UpdateCheckResult? = null, val openPage: Boolean = false)
+data class UpdateUi(val checking: Boolean = false, val answer: UpdateCheckResult? = null, val answerId: Long = 0)
 
 /** What Settings shows about backups beyond the stored state: folder name, in-flight work, one-shot results. */
 data class BackupUi(
@@ -88,12 +88,12 @@ class SettingsViewModel @Inject constructor(
         _update.value = UpdateUi(checking = true)
         viewModelScope.launch {
             val found = updates.check(installedVersion)
-            _update.value = UpdateUi(result = found, openPage = found is UpdateCheckResult.Available)
+            _update.value = UpdateUi(answer = found, answerId = System.nanoTime())
         }
     }
 
-    /** The screen opened the release page; don't open it again on the next recomposition. */
-    fun updatePageOpened() { _update.value = _update.value.copy(openPage = false) }
+    /** The screen showed the answer in its message bar; don't show it again on the next recomposition. */
+    fun updateAnswerShown() { _update.value = _update.value.copy(answer = null) }
 
     /** Stores the weekly-check switch and arms or cancels the weekly job to match. */
     fun setWeeklyUpdateCheck(on: Boolean) {

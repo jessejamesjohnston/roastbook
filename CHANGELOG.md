@@ -4,6 +4,25 @@ All notable changes to Roastbook are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the app's
 `versionName`. Versions 0.2.0 to 0.3.5 were private test builds and were not published.
 
+## [0.4.2] - 2026-12-04
+
+### Changed
+
+- Settings, About: Check for updates and Check weekly are now one row, as in every Merriment Labs
+  app. Select the row to check now; the switch at its end checks weekly (it stays on if you had
+  turned it on). The answer appears in a bar at the bottom of the screen, and a newer version's
+  page opens only when you select View release, never by itself.
+- Turning on the weekly check explains the notification in one sentence under the row, with Not
+  now and Continue, before Android asks. Left unanswered, it shows again the next time you open
+  Settings.
+- The weekly check asks GitHub nothing while notifications can't be shown, including when only
+  the App updates notifications are turned off.
+- On Android 12, when Roastbook's notifications are off, Settings says what can't show and offers
+  Open Settings.
+- The update check follows no redirect. Connecting and each read give up after 15 seconds, an
+  answer still arriving 30 seconds after the start is dropped as a failed check, and no more of
+  the answer is read than a release needs.
+
 ## [0.4.1] - 2026-11-28
 
 ### Added

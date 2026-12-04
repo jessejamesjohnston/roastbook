@@ -36,12 +36,16 @@ import javax.inject.Singleton
  */
 @Singleton
 class WeeklyUpdateCheck @Inject constructor(@ApplicationContext private val context: Context) {
-    /** Arms the weekly job when [enabled], cancels it otherwise. */
+    /**
+     * Arms the weekly job when [enabled], cancels it otherwise. The first run is a week away: the
+     * switch never starts a check. A job already armed (by 0.4.1, or an earlier start) keeps its week.
+     */
     fun sync(enabled: Boolean) {
         val wm = WorkManager.getInstance(context)
         if (enabled) {
             val request = PeriodicWorkRequestBuilder<UpdateCheckWorker>(7, TimeUnit.DAYS)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setInitialDelay(7, TimeUnit.DAYS)
                 .build()
             wm.enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
         } else {
@@ -65,21 +69,25 @@ class UpdateCheckWorker @AssistedInject constructor(
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         if (!prefs.current().weeklyUpdateCheck) return Result.success()
+        // When nothing can be shown, nothing is asked: the version stays unannounced, so a later
+        // week tells the person once they allow notifications.
+        if (!canNotify()) return Result.success()
         val installed = runCatching {
             applicationContext.packageManager.getPackageInfo(applicationContext.packageName, 0).versionName
         }.getOrNull() ?: return Result.success()
         val found = checker.check(installed)
-        // Without the notification permission nothing can be shown; the version stays unannounced,
-        // so a later week tells the person once they allow notifications.
-        if (found is UpdateCheckResult.Available && prefs.current().lastAnnouncedVersion != found.version && canNotify()) {
+        if (found is UpdateCheckResult.Available && prefs.current().lastAnnouncedVersion != found.version) {
             notify(found.version)
             prefs.setLastAnnouncedVersion(found.version)
         }
         return Result.success()
     }
 
-    private fun canNotify(): Boolean = Build.VERSION.SDK_INT < 33 ||
-        ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    private fun canNotify(): Boolean = NotificationManagerCompat.from(applicationContext).areNotificationsEnabled() &&
+        (Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
+        // The channel exists once a version was announced; the person may have blocked it since.
+        applicationContext.getSystemService(NotificationManager::class.java)?.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
 
     private fun notify(version: String) {
         val ctx = applicationContext
@@ -88,7 +96,7 @@ class UpdateCheckWorker @AssistedInject constructor(
             nm.createNotificationChannel(
                 NotificationChannel(
                     CHANNEL,
-                    ctx.getString(R.string.update_notif_channel),
+                    ctx.getString(R.string.update_notification_channel),
                     NotificationManager.IMPORTANCE_LOW,
                 ),
             )
@@ -97,8 +105,8 @@ class UpdateCheckWorker @AssistedInject constructor(
         val tap = PendingIntent.getActivity(ctx, NOTIFICATION_ID, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val n = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_roastbook)
-            .setContentTitle(ctx.getString(R.string.update_available, version))
-            .setContentText(ctx.getString(R.string.update_notif_text))
+            .setContentTitle(ctx.getString(R.string.update_notification_title, version))
+            .setContentText(ctx.getString(R.string.update_notification_text))
             .setContentIntent(tap)
             .setAutoCancel(true)
             .build()

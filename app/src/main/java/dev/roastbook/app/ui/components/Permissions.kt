@@ -1,8 +1,10 @@
 package dev.roastbook.app.ui.components
 
+import androidx.core.app.NotificationManagerCompat
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -104,6 +106,18 @@ object PermissionAsks {
             c.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", c.packageName, null)))
         }
     }
+
+    /**
+     * Android's notification settings for this app, as in the other Merriment Labs apps; the app's
+     * details page where nothing on the device opens that page.
+     */
+    fun openNotificationSettings(c: Context) {
+        try {
+            c.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.packageName))
+        } catch (_: ActivityNotFoundException) {
+            openAppSettings(c)
+        }
+    }
 }
 
 /** The things that ask for notifications with a reason first; each remembers its own "Not now". */
@@ -116,7 +130,11 @@ class PermissionAskState(private val context: Context, private val activity: Act
     /** For notifications: a "Not now" was given to one of the reasons (see [NotificationReason]). */
     var declined by mutableStateOf(PermissionAsks.anyDeclined(context))
         private set
+    /** Whether the app's notifications are on in Android's settings (below Android 13, the only switch there is). */
+    var notificationsEnabled by mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled())
+        private set
     fun refresh() {
+        notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
         value = PermissionAsks.state(context, permission)
         if (value == PermissionAsk.GRANTED) {
             PermissionAsks.clearBlocked(context, permission)
