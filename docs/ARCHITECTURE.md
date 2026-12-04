@@ -316,7 +316,10 @@ install permission.
 
 The switch is off by default and keeps the setting 0.4.1 stored. Turning it
 on shows one sentence about the notification under the row, with Not now and
-Continue; Android's question comes only from Continue. It arms a weekly
+Continue; Android's question comes only from Continue. Left unanswered, the
+sentence shows again on each visit while the switch is on and Android would
+still ask. The message bar sits right after the row in the Tab order
+(`BarFocusOrder`) and never takes focus itself. The switch arms a weekly
 WorkManager job (`WeeklyUpdateCheck`, network required) that runs the same
 check and posts one low-importance notification per new version, and asks
 GitHub nothing when notifications can't be shown (permission, the app's

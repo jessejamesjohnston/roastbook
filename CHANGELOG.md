@@ -14,7 +14,11 @@ All notable changes to Roastbook are recorded here. The format follows
   page opens only when you select View release, never by itself.
 - Turning on the weekly check explains the notification in one sentence under the row, with Not
   now and Continue, before Android asks. Left unanswered, it shows again the next time you open
-  Settings.
+  Settings, for as long as Android would still ask, including after you refused once.
+- A screen reader hears the weekly switch as one control, "Check weekly", with its state.
+- With a keyboard, the answer bar's buttons (View release, then Close) come right after Check for
+  updates when you press Tab. The bar never takes the focus itself, and closing it from the
+  keyboard puts the focus back on Check for updates.
 - The weekly check asks GitHub nothing while notifications can't be shown, including when only
   the App updates notifications are turned off.
 - On Android 12, when Roastbook's notifications are off, Settings says what can't show and offers
@@ -33,7 +37,7 @@ All notable changes to Roastbook are recorded here. The format follows
 
 ### Changed
 
-- On a Chromebook or Googlebook, links that leave the app (About, a roaster's site) open in your
+- On a Googlebook, links that leave the app (About, a roaster's site) open in your
   browser as a normal tab. Phones and tablets keep the in-app browser tab, or use the browser when
   none is available.
 - When the built-in AI needs a break after reading several bags in a row, or Android pauses it to
@@ -56,7 +60,7 @@ All notable changes to Roastbook are recorded here. The format follows
 
 ### Fixed
 
-- On a Chromebook or Googlebook Roastbook is a normal resizable window, like other apps (it asks
+- On a Googlebook Roastbook is a normal resizable window, like other apps (it asks
   for 1040 by 700 dp, and goes down to 320 dp). Android remembers the size a window had, so if
   Roastbook was full screen before, un-maximize it once.
 - The intro can be stepped back through: a Back button on every page after the first, and the
@@ -70,7 +74,7 @@ All notable changes to Roastbook are recorded here. The format follows
   shown again.
 - With a keyboard, every button, row, chip and card shows a clear 3 dp ring in the accent color
   where the focus is. A question that deletes or replaces something starts with Cancel focused.
-- On a Chromebook or Googlebook the window's title bar takes the page's color, light or dark, and
+- On a Googlebook the window's title bar takes the page's color, light or dark, and
   follows the theme chosen in Settings. Over the photo viewer and the camera it turns black, so its buttons
   stay visible, and the intro's Skip and the camera screen's title no longer sit under it.
 - Settings keeps its title and back button in the same centered column as its cards on a wide

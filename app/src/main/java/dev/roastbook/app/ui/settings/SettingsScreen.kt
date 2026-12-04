@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.roastbook.app.R
+import dev.roastbook.app.ui.components.BarFocusOrder
 import dev.roastbook.app.ui.components.BarMessage
 import dev.roastbook.app.ui.components.MessageBar
 import dev.roastbook.app.ui.components.NOTIFICATION_PERMISSION
@@ -69,6 +70,7 @@ fun SettingsScreen(
     val notifAsk = rememberPermissionAsk(NOTIFICATION_PERMISSION)
     // The bottom message bar: the update check's answer (rule 35), never a toast or a dialog.
     var bar by remember { mutableStateOf<BarMessage?>(null) }
+    val barOrder = remember { BarFocusOrder() }
     val update by vm.update.collectAsState()
     val resources = LocalResources.current
     LaunchedEffect(update.answerId) {
@@ -83,7 +85,7 @@ fun SettingsScreen(
         containerColor = MaterialTheme.colorScheme.surface,
         // The bar sits above the system bars, as wide as the cards' column (720dp less its 24dp sides).
         snackbarHost = {
-            MessageBar(bar, onDismiss = { bar = null }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).widthIn(max = 672.dp))
+            MessageBar(bar, onDismiss = { bar = null }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).widthIn(max = 672.dp), order = barOrder)
         },
     ) { padding ->
         // One centered column, at most 720dp with its side padding inside (24dp, 16dp under 600dp):
@@ -122,7 +124,7 @@ fun SettingsScreen(
                     AboutCard(
                         version, onLicenses, update = update, weeklyCheck = settings.weeklyUpdateCheck,
                         onCheckForUpdates = { vm.checkForUpdates(version) },
-                        onWeeklyCheck = vm::setWeeklyUpdateCheck, notifAsk = notifAsk,
+                        onWeeklyCheck = vm::setWeeklyUpdateCheck, notifAsk = notifAsk, barOrder = barOrder,
                     )
                 }
             }

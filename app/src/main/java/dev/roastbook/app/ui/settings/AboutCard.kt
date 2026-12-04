@@ -63,10 +63,12 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import dev.roastbook.app.R
 import dev.roastbook.app.util.ExternalLinks
+import dev.roastbook.app.ui.components.BarFocusOrder
 import dev.roastbook.app.ui.components.NOTIFICATION_PERMISSION
 import dev.roastbook.app.ui.components.NotificationReason
 import dev.roastbook.app.ui.components.PermissionAsk
 import dev.roastbook.app.ui.components.PermissionAskState
+import dev.roastbook.app.ui.components.PermissionAsks
 import dev.roastbook.app.ui.components.rememberPermissionAsk
 import dev.roastbook.app.ui.theme.RowTitleStyle
 
@@ -84,6 +86,8 @@ internal fun AboutCard(
     weeklyCheck: Boolean = false,
     onCheckForUpdates: () -> Unit = {},
     onWeeklyCheck: (Boolean) -> Unit = {},
+    // The message bar's place in the Tab order, right after the updates row.
+    barOrder: BarFocusOrder? = null,
     // Shared with Settings' notifications row, so a Not now here shows there at once.
     notifAsk: PermissionAskState = rememberPermissionAsk(NOTIFICATION_PERMISSION),
 ) {
@@ -102,16 +106,19 @@ internal fun AboutCard(
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> notifAsk.answered(granted) }
     // The sentence shows first, under the row; Android's question follows Continue (rule 17).
     // Turning the switch on shows it while Android would still ask, as often as the switch is
-    // turned on. Left unanswered (the person went away from Settings), it shows again on the next
-    // visit while Android has never asked; after Not now it waits for the switch to be turned on again.
-    var turnedOnHere by rememberSaveable { mutableStateOf(false) }
+    // turned on. Left unanswered (the person went away from Settings), it shows again on every visit
+    // while the switch is on and Android would still ask; Not now or Continue answers it, and after
+    // Not now it waits for the switch to be turned on again. A switch carried over on from 0.4.1
+    // shows it while Android has never asked.
     var answeredHere by rememberSaveable { mutableStateOf(false) }
+    var pending by remember { mutableStateOf(PermissionAsks.pending(context, NotificationReason.UPDATE)) }
+    fun setPending(on: Boolean) { pending = on; PermissionAsks.setPending(context, NotificationReason.UPDATE, on) }
     val askable = Build.VERSION.SDK_INT >= 33 && (notifAsk.value == PermissionAsk.FIRST_ASK || notifAsk.value == PermissionAsk.ASK_AGAIN)
-    val leftUnanswered = notifAsk.value == PermissionAsk.FIRST_ASK && !notifAsk.declined && !notifAsk.declined(NotificationReason.UPDATE)
-    val askWeekly = weeklyCheck && askable && !answeredHere && (turnedOnHere || leftUnanswered)
+    val carriedOver = notifAsk.value == PermissionAsk.FIRST_ASK && !notifAsk.declined && !notifAsk.declined(NotificationReason.UPDATE)
+    val askWeekly = weeklyCheck && askable && !answeredHere && (pending || carriedOver)
     fun setWeekly(on: Boolean) {
         onWeeklyCheck(on)
-        turnedOnHere = on
+        setPending(on)
         answeredHere = false
         if (on) notifAsk.refresh()
     }
@@ -155,12 +162,14 @@ internal fun AboutCard(
             checked = weeklyCheck,
             onCheckedChange = ::setWeekly,
             switchLabel = stringResource(R.string.update_weekly),
+            barOrder = barOrder,
         )
         if (askWeekly) {
             WeeklyAsk(
-                onNotNow = { answeredHere = true; notifAsk.decline(NotificationReason.UPDATE) },
+                onNotNow = { answeredHere = true; setPending(false); notifAsk.decline(NotificationReason.UPDATE) },
                 onContinue = {
                     answeredHere = true
+                    setPending(false)
                     notifAsk.markAsked()
                     notifPermission.launch(NOTIFICATION_PERMISSION)
                 },

@@ -8,7 +8,7 @@ import androidx.camera.core.Preview
 enum class Lens { BACK, FRONT }
 
 /**
- * The back camera when there is one; otherwise the front one (some Chromebooks and tablets have
+ * The back camera when there is one; otherwise the front one (some tablets and laptops have
  * only a front camera, and holding the bag up to it still works). Null when there is neither, and
  * the screen says the camera couldn't start.
  */

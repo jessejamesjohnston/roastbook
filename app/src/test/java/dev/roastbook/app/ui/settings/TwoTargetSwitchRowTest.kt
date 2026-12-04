@@ -93,6 +93,22 @@ class TwoTargetSwitchRowTest {
         assertEquals(ToggleableState.Off, s.getOrNull(SemanticsProperties.ToggleableState))
     }
 
+    /** The switch is one screen-reader stop carrying its own label and state; nothing inside it is another. */
+    @Test
+    fun theSwitchItselfCarriesItsLabelAndState() {
+        show()
+        val toggles = compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+        assertEquals("one node with a state", 1, toggles.size)
+        val s = toggles.single().config
+        assertEquals(listOf("Check weekly"), s[SemanticsProperties.ContentDescription])
+        assertEquals(Role.Switch, s.getOrNull(SemanticsProperties.Role))
+        assertEquals(1, compose.onAllNodes(hasContentDescription("Check weekly"), useUnmergedTree = true).fetchSemanticsNodes().size)
+        switch().performClick()
+        assertEquals(ToggleableState.On, switch().fetchSemanticsNode().config.getOrNull(SemanticsProperties.ToggleableState))
+        assertEquals(0, presses)
+    }
+
     @Test
     fun pressingTheSwitchDoesNotCheckAndPressingTheRowDoesNotFlipTheSwitch() {
         show()

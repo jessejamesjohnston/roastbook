@@ -1,6 +1,9 @@
 package dev.roastbook.app.ui.settings
 
+import dev.roastbook.app.ui.components.BarFocusOrder
 import dev.roastbook.app.ui.components.focusRing
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import dev.roastbook.app.ui.theme.RowTitleStyle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,7 +35,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 
 /**
@@ -60,6 +65,8 @@ internal fun TwoTargetSwitchRow(
     onCheckedChange: (Boolean) -> Unit,
     switchLabel: String,
     modifier: Modifier = Modifier,
+    // With a message bar showing this row's answer, the bar's buttons are the next Tab stops after the row.
+    barOrder: BarFocusOrder? = null,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(modifier.fillMaxWidth().padding(end = RowEndPadding), verticalAlignment = Alignment.CenterVertically) {
@@ -67,6 +74,7 @@ internal fun TwoTargetSwitchRow(
             Modifier
                 .weight(1f)
                 .heightIn(min = 56.dp)
+                .then(if (barOrder == null) Modifier else Modifier.focusRequester(barOrder.before).focusProperties { if (barOrder.showing) next = barOrder.first })
                 .focusRing(RectangleShape)
                 .clickable(role = Role.Button, onClick = onClick)
                 // One phrase for the whole row; a changed subtitle (an answer) is read out.
@@ -89,13 +97,20 @@ internal fun TwoTargetSwitchRow(
         }
         Box(Modifier.width(1.dp).height(32.dp).background(MaterialTheme.colorScheme.outlineVariant))
         Spacer(Modifier.width(12.dp))
-        // The 48dp target, its ring and its label sit on the box; the switch inside only draws.
+        // The 48dp target, its ring and its label sit on the box; the switch inside only draws, and
+        // its own semantics are cleared, so a screen reader meets one stop: "[switchLabel], on/off".
         Box(
             Modifier
                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                .then(if (barOrder == null) Modifier else Modifier.focusRequester(barOrder.after).focusProperties { if (barOrder.showing) previous = barOrder.close })
                 .focusRing(RoundedCornerShape(24.dp))
                 .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
-                .semantics { contentDescription = switchLabel },
+                .clearAndSetSemantics {
+                    contentDescription = switchLabel
+                    role = Role.Switch
+                    toggleableState = ToggleableState(checked)
+                    onClick { onCheckedChange(!checked); true }
+                },
             contentAlignment = Alignment.Center
         ) {
             Switch(checked = checked, onCheckedChange = null)

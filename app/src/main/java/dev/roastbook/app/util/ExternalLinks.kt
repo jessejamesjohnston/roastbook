@@ -12,7 +12,7 @@ import androidx.core.net.toUri
 
 /**
  * Opens every link that leaves the app, the same way everywhere. On a laptop-class device (one that
- * reports [PackageManager.FEATURE_PC], as Chromebooks and Googlebooks do) the app is one window
+ * reports [PackageManager.FEATURE_PC], as a Googlebook does) the app is one window
  * among several, so a link opens in the default browser as a normal tab. On phones, foldables and
  * tablets it opens in an in-app browser tab (a Custom Tab), or in the browser when no installed
  * browser offers those tabs. Email leaves through [email], and a notification's page through [browserIntent].

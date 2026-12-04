@@ -95,6 +95,13 @@ object PermissionAsks {
     fun markDeclined(c: Context, reason: NotificationReason) = prefs(c).edit { putBoolean("declined.${reason.name}", true) }
     fun anyDeclined(c: Context): Boolean = NotificationReason.entries.any { declined(c, it) }
 
+    /**
+     * A reason's sentence is on screen and not yet answered (neither Not now nor Continue): shown
+     * again on the next visit while Android would still ask.
+     */
+    fun pending(c: Context, reason: NotificationReason): Boolean = prefs(c).getBoolean("pending.${reason.name}", false)
+    fun setPending(c: Context, reason: NotificationReason, pending: Boolean) = prefs(c).edit { putBoolean("pending.${reason.name}", pending) }
+
     /** Notifications allowed after all: every "Not now" is moot. */
     fun clearDeclined(c: Context) {
         if (anyDeclined(c)) prefs(c).edit { NotificationReason.entries.forEach { remove("declined.${it.name}") } }

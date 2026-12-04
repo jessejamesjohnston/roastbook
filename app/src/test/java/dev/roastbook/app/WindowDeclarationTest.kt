@@ -9,7 +9,7 @@ import org.junit.Test
 import org.w3c.dom.Element
 
 /**
- * On a laptop-class device (a Googlebook, a Chromebook) Roastbook opens as a normal, resizable
+ * On a laptop-class device (a Googlebook) Roastbook opens as a normal, resizable
  * window of a sensible size, like the other apps, rather than full screen: it says it can resize,
  * names a default and a minimum window size, and locks no orientation or aspect ratio.
  */

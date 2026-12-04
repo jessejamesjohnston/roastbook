@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity() {
 
     private val shortcuts = MutableSharedFlow<Shortcut>(extraBufferCapacity = 1)
 
-    /** Ctrl+N adds a coffee, Ctrl+comma opens Settings (keyboards on tablets and Chromebooks). */
+    /** Ctrl+N adds a coffee, Ctrl+comma opens Settings (keyboards on tablets and Googlebooks). */
     override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {
         val s = when (keyCode) {
             KeyEvent.KEYCODE_N -> Shortcut.NEW_COFFEE

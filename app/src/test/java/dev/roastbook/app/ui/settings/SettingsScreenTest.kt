@@ -10,6 +10,10 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -829,6 +833,66 @@ class SettingsScreenTest {
         assertEquals("the switch asks GitHub nothing", 1, rig.server.requestCount)
     }
 
+    /** However long GitHub takes (offline waits out the connect timeout), the line says the check is running. */
+    @Test fun theLineSaysCheckingForTheWholeWait() {
+        rig.server.enqueue(MockResponse().setResponseCode(500).setHeadersDelay(2, TimeUnit.SECONDS))
+        show()
+        updateRow().performClick()
+        updateRow(R.string.update_checking).assertExists()
+        Thread.sleep(1_200)
+        compose.waitForIdle()
+        updateRow(R.string.update_checking).assertExists()
+        waitForBar(str(R.string.update_failed))
+        updateRow().assertExists()
+    }
+
+    private lateinit var inputMode: androidx.compose.ui.input.InputModeManager
+
+    /** The screen with a keyboard: Tab moves focus. */
+    private fun showWithKeyboard() {
+        compose.setContent {
+            RoastbookTheme {
+                inputMode = androidx.compose.ui.platform.LocalInputModeManager.current
+                SettingsScreen(onBack = {}, vm = rig.vm, readerSection = {}, downloadActive = { false })
+            }
+        }
+        compose.runOnIdle { inputMode.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
+    }
+
+    private fun tab(from: SemanticsNodeInteraction) = from.performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Tab) }
+    private fun viewRelease() = compose.onNode(androidx.compose.ui.test.hasText(str(R.string.update_view_release)) and androidx.compose.ui.test.hasClickAction())
+    private fun closeButton() = compose.onNode(hasContentDescription(str(R.string.action_close)))
+
+    @Test fun withTheBarShowingItsButtonsAreTheNextTabStopsAfterTheRow() {
+        rig.server.enqueue(MockResponse().setBody("""{"tag_name":"v99.0.0"}"""))
+        showWithKeyboard()
+        val row = updateRow()
+        row.requestFocus()
+        row.performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Enter) }
+        waitForBar(str(R.string.update_available, "99.0.0"))
+        updateRow().assertIsFocused() // the bar took no focus
+        tab(updateRow())
+        viewRelease().assertIsFocused()
+        tab(viewRelease())
+        closeButton().assertIsFocused()
+        tab(closeButton())
+        weeklySwitch().assertIsFocused()
+        assertNull("nothing opened", shadowOf(compose.activity).peekNextStartedActivity())
+    }
+
+    @Test fun closingTheBarFromTheKeyboardReturnsFocusToTheRow() {
+        rig.server.enqueue(MockResponse().setResponseCode(404))
+        showWithKeyboard()
+        updateRow().requestFocus()
+        updateRow().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Enter) }
+        waitForBar(str(R.string.update_no_release))
+        tab(updateRow())
+        closeButton().assertIsFocused()
+        closeButton().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Enter) }
+        eventually { compose.onAllNodesWithText(str(R.string.update_no_release)).fetchSemanticsNodes().isEmpty() }
+        updateRow().assertIsFocused()
+    }
+
     @Test fun aSecondPressWhileCheckingIsIgnored() {
         rig.server.enqueue(MockResponse().setResponseCode(404).setHeadersDelay(1, TimeUnit.SECONDS))
         rig.server.enqueue(MockResponse().setResponseCode(404))
@@ -930,6 +994,29 @@ class SettingsScreenTest {
         compose.runOnIdle { onSettings = true }
         compose.waitForIdle()
         compose.waitUntil(5_000) { compose.onAllNodesWithText(str(R.string.update_ask)).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(launched.isEmpty())
+    }
+
+    /** After one refusal Android would still ask: a sentence left unanswered is back on the next visit. */
+    @Test fun afterOneRefusalASentenceLeftUnansweredShowsAgainOnTheNextVisit() {
+        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        refuse()
+        showAsking()
+        weeklySwitch().performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(str(R.string.update_ask)).fetchSemanticsNodes().isNotEmpty() }
+        eventually { runBlocking { rig.graph.userPrefs.current() }.weeklyUpdateCheck }
+        compose.runOnIdle { onSettings = false }
+        compose.waitForIdle()
+        compose.runOnIdle { onSettings = true }
+        compose.waitForIdle()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(str(R.string.update_ask)).fetchSemanticsNodes().isNotEmpty() }
+        // Answered with Not now, it stays answered across visits.
+        text(R.string.permission_not_now).performScrollTo().performClick()
+        compose.runOnIdle { onSettings = false }
+        compose.waitForIdle()
+        compose.runOnIdle { onSettings = true }
+        compose.waitForIdle()
+        text(R.string.update_ask).assertDoesNotExist()
         assertTrue(launched.isEmpty())
     }
 
