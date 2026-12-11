@@ -664,7 +664,7 @@ class Extractor @Inject constructor(
                 extractionAttempts = coffee.extractionAttempts + if (countedUpFront.remove(coffeeId)) 0 else 1,
                 nextAttemptAt = null,
                 extractionTrail = null,
-                updatedAt = System.currentTimeMillis(),
+                updatedAt = clock.now(),
             )
             val isGuess = source == ExtractionSource.OCR
             val guessOutcome = if (matching > 0) TierOutcome.READ else TierOutcome.EMPTY

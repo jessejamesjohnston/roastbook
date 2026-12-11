@@ -187,6 +187,13 @@ class ExtractorTest {
         assertEquals("a read that returns is counted once", 1, db.coffeeDao().get(id)!!.extractionAttempts)
     }
 
+    @Test fun aFinishedReadStampsTheRowFromTheInjectedClock() = runBlocking {
+        val id = seedCoffee()
+        now = 7_000_000L
+        extractor(FakeNano(status = NanoStatus.UNAVAILABLE), FakeOcr("LARKMOOR")).run(id)
+        assertEquals(7_000_000L, db.coffeeDao().get(id)!!.updatedAt)
+    }
+
     @Test fun anUnexpectedFailureIsGivenARetryTime() = runBlocking {
         val id = seedCoffee()
         extractor(FakeNano(), FakeOcr("")).recordFailure(id, null, "error: boom")

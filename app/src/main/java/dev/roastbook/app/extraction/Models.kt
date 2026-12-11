@@ -99,7 +99,7 @@ interface NanoHealth {
 /** Where a read runs. The system model (Nano) refuses background callers; the other tiers don't. */
 enum class RunMode { FOREGROUND, BACKGROUND }
 
-/** Wall clock, injectable so the retry schedule is testable. */
+/** Wall clock, injectable so the retry schedule and the time a read stamps on its row are testable. */
 fun interface Clock { fun now(): Long }
 
 /** Upper bounds on each tier call, so no single call can hold the read queue. */
