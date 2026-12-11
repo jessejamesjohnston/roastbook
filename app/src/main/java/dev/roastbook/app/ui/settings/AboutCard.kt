@@ -104,12 +104,13 @@ internal fun AboutCard(
     // anything (Android 13+), unless Android would no longer show its question. The switch turns on
     // whatever the answer.
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> notifAsk.answered(granted) }
-    // The sentence shows first, under the row; Android's question follows Continue (rule 17).
+    // The sentence shows first, under the row, and Android's question follows Continue: the reason
+    // is read before the system asks.
     // Turning the switch on shows it while Android would still ask, as often as the switch is
     // turned on. Left unanswered (the person went away from Settings), it shows again on every visit
     // while the switch is on and Android would still ask; Not now or Continue answers it, and after
-    // Not now it waits for the switch to be turned on again. A switch carried over on from 0.4.1
-    // shows it while Android has never asked.
+    // Not now it waits for the switch to be turned on again. A switch found already on while Android
+    // has never asked (a version without this sentence turned it on) shows it too.
     var answeredHere by rememberSaveable { mutableStateOf(false) }
     var pending by remember { mutableStateOf(PermissionAsks.pending(context, NotificationReason.UPDATE)) }
     fun setPending(on: Boolean) { pending = on; PermissionAsks.setPending(context, NotificationReason.UPDATE, on) }
@@ -146,7 +147,7 @@ internal fun AboutCard(
         AboutRow(Icons.Outlined.Gavel, stringResource(R.string.about_license), stringResource(R.string.about_license_hint),
             AboutRowKind.BROWSER) { openPage(licenseUrl) }
         RowDivider()
-        // Rule 35: the row checks now, the switch at its end checks weekly; the answer goes to the message bar.
+        // One row, two targets: the row checks now, the switch at its end checks weekly; the answer goes to the message bar.
         TwoTargetSwitchRow(
             icon = Icons.Outlined.SystemUpdate,
             title = stringResource(R.string.update_check),
@@ -212,7 +213,7 @@ internal fun ReplayIntroCard(onReplayIntro: () -> Unit) {
     }
 }
 
-/** The sentence before Android's notification question, with Not now and Continue at its end (rule 17). */
+/** The sentence before Android's notification question, with Not now and Continue at its end. */
 @Composable
 private fun WeeklyAsk(onNotNow: () -> Unit, onContinue: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(start = 56.dp, end = 16.dp, bottom = 8.dp)) {
@@ -269,7 +270,7 @@ private fun AboutRow(icon: ImageVector, title: String, subtitle: String, kind: A
         when (kind) {
             AboutRowKind.IN_APP ->
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = muted, modifier = Modifier.size(24.dp))
-            // At the row's 8dp end padding, as in Ducky, so its edge meets the updates switch's.
+            // At the row's 8dp end padding, so its edge meets the updates switch's.
             AboutRowKind.BROWSER, AboutRowKind.EMAIL ->
                 Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, tint = muted, modifier = Modifier.size(20.dp))
         }

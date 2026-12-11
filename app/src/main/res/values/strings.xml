@@ -146,7 +146,7 @@
     <string name="about_license">License</string>
     <string name="about_license_hint">Apache License 2.0</string>
     <string name="about_license_url" translatable="false">https://github.com/jessejamesjohnston/roastbook/blob/main/LICENSE</string>
-    <!-- The updates row (rule 35 as one two-target row): selecting the row checks now; its switch checks weekly. -->
+    <!-- The updates row, one row with two targets: selecting the row checks now; its switch checks weekly. -->
     <string name="update_check">Check for updates</string>
     <string name="update_weekly">Check weekly</string>
     <string name="update_idle_off">Select to check now. The switch checks weekly.</string>

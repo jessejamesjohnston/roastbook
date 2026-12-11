@@ -768,7 +768,7 @@ class SettingsScreenTest {
         assertEquals(str(R.string.about_maker_url), shadowOf(compose.activity).nextStartedActivity.dataString)
     }
 
-    /** The updates row: one button whose description is its title and its line (rule 35). */
+    /** The updates row: one button whose description is its title and its line. */
     private fun updateRow(line: Int = R.string.update_idle_off) =
         compose.onNode(hasContentDescription("${str(R.string.update_check)}, ${str(line)}")).performScrollTo()
     /** The switch at the row's end: its own stop, "Check weekly". */

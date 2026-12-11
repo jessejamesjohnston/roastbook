@@ -174,7 +174,7 @@ class StringStyleTest {
         if (problems.isNotEmpty()) fail("Strings that break the wording rules:\n" + problems.joinToString("\n"))
     }
 
-    /** The updates row and its message bar read word for word as in every Merriment Labs app (rule 35). */
+    /** The updates row and its message bar read word for word as in every Merriment Labs app. */
     @Test fun theUpdateStringsAreTheHouseWords() {
         val byName = allEntries().associate { it.name to it.text }
         val house = mapOf(

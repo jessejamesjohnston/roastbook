@@ -95,7 +95,7 @@ class UpdateCheckerTest {
         assertEquals(UpdateCheckResult.Failed, checker.check("0.3.5"))
     }
 
-    @Test fun anAnswerStillArrivingAtTheTimeLimitIsAFailedCheckAsInBookmend() = runBlocking {
+    @Test fun anAnswerStillArrivingAtTheTimeLimitIsAFailedCheckNotAnOfflineOne() = runBlocking {
         checker.totalSeconds = 1
         server.enqueue(release("v9.0.0").throttleBody(8, 1, TimeUnit.SECONDS))
         val started = System.nanoTime()

@@ -10,8 +10,8 @@ import java.io.File
 
 /**
  * A restore replaces the photo tree and then the rows. Between those two steps the phone holds the
- * new photos next to the old rows, and process death there left that mismatch for good: every row
- * pointed at a file that was no longer on disk.
+ * new photos next to the old rows, and process death there would leave that mismatch for good:
+ * every row pointing at a file that is no longer on disk.
  *
  * The marker names the directory the old tree was set aside in, so the next start (before Room
  * opens) can put it back. It is written before the swap and removed only once the rows have

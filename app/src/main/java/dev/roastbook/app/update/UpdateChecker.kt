@@ -63,7 +63,7 @@ class UpdateChecker @Inject constructor() {
      * Compares the latest published release with [installedVersion]. Never throws: no connection
      * (or a connection that goes silent) is [UpdateCheckResult.Offline]; an answer still arriving
      * at the time limit, and anything else that goes wrong, an Error included, is
-     * [UpdateCheckResult.Failed], as in Bookmend.
+     * [UpdateCheckResult.Failed]: GitHub was reached and did not answer with a release.
      */
     suspend fun check(installedVersion: String): UpdateCheckResult = withContext(Dispatchers.IO) {
         val deadline = System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(totalSeconds)
@@ -105,7 +105,7 @@ class UpdateChecker @Inject constructor() {
 
     /**
      * The body as text, or null when it is larger than [MAX_ANSWER_BYTES] or still arriving at
-     * [deadline] (a failed check, as Bookmend reports it: GitHub didn't answer with a release).
+     * [deadline] (a failed check: GitHub didn't answer with a release).
      */
     private fun readBounded(stream: InputStream, deadline: Long): String? {
         val out = java.io.ByteArrayOutputStream()

@@ -34,7 +34,7 @@ class WindowDeclarationTest {
         assertEquals("320dp", layout.getAttributeNS(ns, "minHeight"))
     }
 
-    /** Nothing in the app hides the system bars or the caption, or goes full screen (checklist rule 2). */
+    /** Nothing in the app hides the system bars or the caption, or goes full screen. */
     @Test fun nothingHidesTheBarsOrGoesFullScreen() {
         val src = listOf(File("src/main"), File("app/src/main")).first { it.isDirectory }
         val banned = listOf("hide(WindowInsets", "FLAG_FULLSCREEN", "windowFullscreen", "BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE")

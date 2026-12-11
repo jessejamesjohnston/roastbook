@@ -11,8 +11,8 @@ import java.io.File
  * go back to their original relative paths so every row's `thumb` resolves. Originals and squares
  * are not in Tier 0; the UI says "thumbnail only" until a Tier 1 zip is restored.
  *
- * Adoption is two moves (the database, then the thumbs) and a kill between them used to leave a
- * library whose rows pointed at thumbs that were never copied. The `adopting` marker names that
+ * Adoption is two moves (the database, then the thumbs), and a kill between them would leave a
+ * library whose rows point at thumbs that were never copied. The `adopting` marker names that
  * window, so the next start finishes the job instead of skipping it forever.
  */
 object AutoBackupAdopter {

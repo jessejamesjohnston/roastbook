@@ -38,7 +38,7 @@ import javax.inject.Singleton
 class WeeklyUpdateCheck @Inject constructor(@ApplicationContext private val context: Context) {
     /**
      * Arms the weekly job when [enabled], cancels it otherwise. The first run is a week away: the
-     * switch never starts a check. A job already armed (by 0.4.1, or an earlier start) keeps its week.
+     * switch never starts a check. A job already armed (by an earlier version or an earlier start) keeps its week.
      */
     fun sync(enabled: Boolean) {
         val wm = WorkManager.getInstance(context)

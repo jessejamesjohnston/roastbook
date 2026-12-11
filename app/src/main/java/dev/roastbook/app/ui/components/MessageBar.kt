@@ -135,8 +135,8 @@ fun MessageBar(message: BarMessage?, onDismiss: () -> Unit, modifier: Modifier =
 
 /**
  * How long a bar shows: Android's recommended timeout (the person's "time to take action" setting)
- * for a bar of text with a Close icon, and controls when it has an action, from the house's
- * durations (rule 35): 6 seconds for a plain answer, 10 seconds with an action.
+ * for a bar of text with a Close icon, and controls when it has an action, from the durations
+ * every Merriment Labs app uses: 6 seconds for a plain answer, 10 seconds with an action.
  */
 internal fun barTimeoutMillis(accessibility: AccessibilityManager?, hasAction: Boolean): Long {
     val base = if (hasAction) LONG_MS else SHORT_MS

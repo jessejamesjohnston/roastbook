@@ -68,7 +68,7 @@ fun SettingsScreen(
     val ui by vm.ui.collectAsState()
     // One record of the notification ask, shared by the row at the top and About's Check weekly.
     val notifAsk = rememberPermissionAsk(NOTIFICATION_PERMISSION)
-    // The bottom message bar: the update check's answer (rule 35), never a toast or a dialog.
+    // The bottom message bar: the update check's answer shows here, never in a toast or a dialog.
     var bar by remember { mutableStateOf<BarMessage?>(null) }
     val barOrder = remember { BarFocusOrder() }
     val update by vm.update.collectAsState()
