@@ -110,8 +110,8 @@ internal fun AboutCard(
     // Turning the switch on shows it while Android would still ask, as often as the switch is
     // turned on. Left unanswered (the person went away from Settings), it shows again on every visit
     // while the switch is on and Android would still ask; Not now or Continue answers it, and after
-    // Not now it waits for the switch to be turned on again. A switch found already on while Android
-    // has never asked (a version without this sentence turned it on) shows it too.
+    // Not now it waits for the switch to be turned on again. A switch carried over on from an
+    // earlier version shows it while Android has never asked.
     var answeredHere by rememberSaveable { mutableStateOf(false) }
     var pending by remember { mutableStateOf(PermissionAsks.pending(context, NotificationReason.UPDATE)) }
     fun setPending(on: Boolean) { pending = on; PermissionAsks.setPending(context, NotificationReason.UPDATE, on) }

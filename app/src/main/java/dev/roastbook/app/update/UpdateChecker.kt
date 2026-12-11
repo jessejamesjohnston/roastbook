@@ -63,7 +63,7 @@ class UpdateChecker @Inject constructor() {
      * Compares the latest published release with [installedVersion]. Never throws: no connection
      * (or a connection that goes silent) is [UpdateCheckResult.Offline]; an answer still arriving
      * at the time limit, and anything else that goes wrong, an Error included, is
-     * [UpdateCheckResult.Failed]: GitHub was reached and did not answer with a release.
+     * [UpdateCheckResult.Failed].
      */
     suspend fun check(installedVersion: String): UpdateCheckResult = withContext(Dispatchers.IO) {
         val deadline = System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(totalSeconds)
