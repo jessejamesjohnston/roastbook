@@ -563,9 +563,10 @@ class Extractor @Inject constructor(
             // A restore since the run began replaced the library, possibly with this same id: the
             // result describes the replaced row. The restore bumps the generation before its own
             // transaction, and Room runs one write transaction at a time, so this cannot miss it.
-            if (startedIn.remove(coffeeId)?.let { it != photos.generation } == true) return@withTransaction
+            // A dropped result still ends this run: its up-front count must not pass for the next read's.
+            if (startedIn.remove(coffeeId)?.let { it != photos.generation } == true) { countedUpFront.remove(coffeeId); return@withTransaction }
             // Fresh read: the row may have been rated, reminded, edited or deleted since this run started.
-            val coffee = dao.get(coffeeId) ?: return@withTransaction
+            val coffee = dao.get(coffeeId) ?: run { countedUpFront.remove(coffeeId); return@withTransaction }
             // A guess never replaces a model's reading: a failed reread of a model-read coffee keeps it whole.
             val modelRead = coffee.extractionSource in MODEL_SOURCES
             if (fillBlanksOnly && modelRead) { f = BagFacts(); finalFacts = null }

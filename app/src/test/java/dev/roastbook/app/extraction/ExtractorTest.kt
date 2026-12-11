@@ -20,6 +20,7 @@ import dev.roastbook.app.vision.PaletteExtractor
 import dev.roastbook.app.vision.SubjectCropper
 import java.io.File
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.withLock
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -140,6 +141,49 @@ class ExtractorTest {
         val out = extractor(FakeNano(status = NanoStatus.UNAVAILABLE), FakeOcr("LARKMOOR"), NoCloud, local).run(id)
         assertEquals(ExtractionSource.LOCAL, out.source)
         assertEquals("a read that ends the process is already counted", 1, attemptsSeenByTheModel)
+        assertEquals("a read that returns is counted once", 1, db.coffeeDao().get(id)!!.extractionAttempts)
+    }
+
+    /**
+     * A read whose result is dropped has still ended. Its up-front count belongs to that run: left
+     * behind, it would pass for the next read's, and a next read that ends the process would go
+     * uncounted.
+     */
+    @Test fun aReadDroppedBecauseARestoreReplacedTheCoffeeLeavesTheNextReadToCountItself() = runBlocking {
+        val id = seedCoffee()
+        val asBackedUp = db.coffeeDao().get(id)!!
+        var attemptsSeenByTheNextRead = -1
+        val local = FakeLocal(answers = mutableListOf(
+            {
+                // A restore lands mid-read: a new library generation, and the same coffee back as the backup had it.
+                photos.captureLock.withLock { photos.newGeneration() }
+                db.coffeeDao().update(asBackedUp)
+                """{"roaster":"Larkmoor"}"""
+            },
+            { attemptsSeenByTheNextRead = db.coffeeDao().get(id)!!.extractionAttempts; """{"roaster":"Larkmoor"}""" },
+        ))
+        val ex = extractor(FakeNano(status = NanoStatus.UNAVAILABLE), FakeOcr("LARKMOOR"), NoCloud, local)
+        ex.run(id)
+        assertEquals("the dropped read leaves the restored row alone", asBackedUp, db.coffeeDao().get(id)!!)
+        ex.run(id)
+        assertEquals("a read that ends the process is already counted", 1, attemptsSeenByTheNextRead)
+        assertEquals("a read that returns is counted once", 1, db.coffeeDao().get(id)!!.extractionAttempts)
+    }
+
+    @Test fun aReadDroppedBecauseTheCoffeeWasDeletedLeavesALaterReadOfThatIdToCountItself() = runBlocking {
+        val id = seedCoffee()
+        var attemptsSeenByTheNextRead = -1
+        val local = FakeLocal(answers = mutableListOf(
+            { db.coffeeDao().delete(db.coffeeDao().get(id)!!); """{"roaster":"Larkmoor"}""" },
+            { attemptsSeenByTheNextRead = db.coffeeDao().get(id)!!.extractionAttempts; """{"roaster":"Larkmoor"}""" },
+        ))
+        val ex = extractor(FakeNano(status = NanoStatus.UNAVAILABLE), FakeOcr("LARKMOOR"), NoCloud, local)
+        ex.run(id)
+        assertNull(db.coffeeDao().get(id))
+        // The same id comes back, as a restored backup would bring it.
+        seedCoffee()
+        ex.run(id)
+        assertEquals("a read that ends the process is already counted", 1, attemptsSeenByTheNextRead)
         assertEquals("a read that returns is counted once", 1, db.coffeeDao().get(id)!!.extractionAttempts)
     }
 
