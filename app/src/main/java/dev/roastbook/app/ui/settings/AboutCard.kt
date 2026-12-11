@@ -73,10 +73,11 @@ import dev.roastbook.app.ui.components.rememberPermissionAsk
 import dev.roastbook.app.ui.theme.RowTitleStyle
 
 /**
- * The About card and the copyright line under it. The first block is shared by every Merriment Labs
- * app, in this order: the app and its version, the maker, source code, privacy, open-source notices,
- * the license, and the update check. Rows only this app needs (Help, Contact) come after it. Pages
- * open in a Custom Tab; when nothing can open one, an inline line says so.
+ * The About card and the copyright line under it. Its rows are the ones every Merriment Labs app
+ * has, in this order: the app and its version, the maker, source code, privacy, open-source notices,
+ * the license, the update check, help and contact. A page opens the way [ExternalLinks] decides (an
+ * in-app browser tab, or the browser on a laptop) and contact starts an email; when nothing on the
+ * device can open one, an inline line says so.
  */
 @Composable
 internal fun AboutCard(
