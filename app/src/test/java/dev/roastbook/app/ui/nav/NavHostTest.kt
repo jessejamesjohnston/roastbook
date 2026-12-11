@@ -265,6 +265,30 @@ class NavHostTest {
         assertEquals(true, onHistory())
     }
 
+    @Test fun theUndoShortcutPutsARemovedPhotoBackWhileUndoIsOffered() {
+        val remove = str(R.string.remove_photo, str(R.string.role_front))
+        val removed = context.resources.getQuantityString(R.plurals.add_photos_removed, 1, 1)
+        host()
+        waitFor { onHistory() }
+        // With nothing to undo, on History or on the capture screen, the shortcut does nothing.
+        shortcuts.tryEmit(Shortcut.UNDO)
+        compose.onNodeWithContentDescription(str(R.string.fab_add_coffee)).performClick()
+        waitFor { countDescribed(str(R.string.add_library)) > 0 }
+        compose.onNodeWithContentDescription(str(R.string.add_library)).performClick()
+        waitFor { countDescribed(remove) == 1 }
+        shortcuts.tryEmit(Shortcut.UNDO)
+        compose.waitForIdle()
+        assertEquals(1, countDescribed(remove))
+
+        compose.onNodeWithContentDescription(remove).performClick()
+        waitForText(removed)
+        assertEquals(0, countDescribed(remove))
+        shortcuts.tryEmit(Shortcut.UNDO)
+        waitFor { countDescribed(remove) == 1 }
+        waitGone(removed)
+        compose.onNodeWithText(str(R.string.add_photo_undo)).assertDoesNotExist()
+    }
+
     // Two panes
 
     @Test fun onALargeScreenThePaneAsksForACoffeeAndShowsTheOnePicked() {

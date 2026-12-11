@@ -42,13 +42,14 @@ import kotlinx.serialization.Serializable
 /** A license page: [sections] of the license texts joined by ";", or the third-party notices when blank. */
 @Serializable data class LicenseText(val title: String, val sections: String = "")
 
-/** Hardware-keyboard shortcuts the activity forwards (Ctrl+N, Ctrl+comma). */
-enum class Shortcut { NEW_COFFEE, SETTINGS }
+/** Hardware-keyboard shortcuts the activity forwards (Ctrl+N, Ctrl+comma, Ctrl+Z). */
+enum class Shortcut { NEW_COFFEE, SETTINGS, UNDO }
 
 /**
  * The app's navigation graph, with History as the root of the back stack (after onboarding on a
  * first start). Also routes a reminder tap back to History's rating sheet, handles keyboard
- * shortcuts on History when no edit is open, and lays out one or two panes by window size.
+ * shortcuts on History when no edit is open (undo goes to the capture screen instead), and lays out
+ * one or two panes by window size.
  */
 @Composable
 fun RoastbookNavHost(pending: PendingActions, showOnboarding: Boolean, shortcuts: Flow<Shortcut> = emptyFlow()) {
@@ -77,6 +78,7 @@ fun RoastbookNavHost(pending: PendingActions, showOnboarding: Boolean, shortcuts
             when (s) {
                 Shortcut.NEW_COFFEE -> nav.navigate(Add)
                 Shortcut.SETTINGS -> nav.navigate(Settings)
+                Shortcut.UNDO -> Unit // the capture screen's own: it collects the same flow
             }
         }
     }
@@ -103,6 +105,7 @@ fun RoastbookNavHost(pending: PendingActions, showOnboarding: Boolean, shortcuts
             }
             composable<Add> {
                 AddScreen(
+                    shortcuts = shortcuts,
                     onCancel = { nav.popBackStack() },
                     onCreated = { id ->
                         // On a large screen the new coffee opens beside the list straight away.

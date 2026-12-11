@@ -51,6 +51,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -85,15 +86,23 @@ import dev.roastbook.app.ui.components.PermissionAsk
 import dev.roastbook.app.ui.components.PermissionAskState
 import dev.roastbook.app.ui.components.PermissionAsks
 import dev.roastbook.app.ui.components.rememberPermissionAsk
+import dev.roastbook.app.ui.nav.Shortcut
 import java.io.File
 import java.util.concurrent.Executor
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 /**
  * The capture screen: a live camera preview with the current step's instruction on top, and the
- * staged photos, Library, the shutter and Done at the bottom.
+ * staged photos, Library, the shutter and Done at the bottom. Of the keyboard [shortcuts] it takes
+ * undo: Ctrl+Z puts removed photos back for as long as "Undo" is offered.
  */
 @Composable
-fun AddScreen(onCancel: () -> Unit, onCreated: (String) -> Unit, vm: AddViewModel = hiltViewModel()) {
+fun AddScreen(
+    onCancel: () -> Unit, onCreated: (String) -> Unit, shortcuts: Flow<Shortcut> = emptyFlow(), vm: AddViewModel = hiltViewModel(),
+) {
+    // Outside the offer there is nothing pending, and the ViewModel's undo does nothing.
+    LaunchedEffect(shortcuts, vm) { shortcuts.collect { if (it == Shortcut.UNDO) vm.undoRemove() } }
     val photos by vm.photos.collectAsState()
     val saving by vm.saving.collectAsState()
     val cameraReady by vm.cameraReady.collectAsState()

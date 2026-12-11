@@ -63,13 +63,13 @@ class MainActivity : ComponentActivity() {
 
     private val shortcuts = MutableSharedFlow<Shortcut>(extraBufferCapacity = 1)
 
-    /** Ctrl+N adds a coffee, Ctrl+comma opens Settings (keyboards on tablets and Googlebooks). */
+    /**
+     * Ctrl+N adds a coffee, Ctrl+comma opens Settings, Ctrl+Z undoes (keyboards on tablets and
+     * Googlebooks). Android calls this only for a shortcut no focused control used, so a text
+     * field's own Ctrl+Z never arrives here.
+     */
     override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {
-        val s = when (keyCode) {
-            KeyEvent.KEYCODE_N -> Shortcut.NEW_COFFEE
-            KeyEvent.KEYCODE_COMMA -> Shortcut.SETTINGS
-            else -> return super.onKeyShortcut(keyCode, event)
-        }
+        val s = shortcutFor(keyCode, event.isShiftPressed) ?: return super.onKeyShortcut(keyCode, event)
         return shortcuts.tryEmit(s)
     }
 
@@ -93,6 +93,7 @@ class MainActivity : ComponentActivity() {
                 listOf(
                     KeyboardShortcutInfo(getString(R.string.shortcut_new_coffee), KeyEvent.KEYCODE_N, KeyEvent.META_CTRL_ON),
                     KeyboardShortcutInfo(getString(R.string.shortcut_settings), KeyEvent.KEYCODE_COMMA, KeyEvent.META_CTRL_ON),
+                    KeyboardShortcutInfo(getString(R.string.add_photo_undo), KeyEvent.KEYCODE_Z, KeyEvent.META_CTRL_ON),
                 ),
             ),
         )
@@ -108,6 +109,15 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        /** The shortcut a Ctrl+key press stands for, or null when the key is not one of the app's. */
+        internal fun shortcutFor(keyCode: Int, shift: Boolean): Shortcut? = when (keyCode) {
+            KeyEvent.KEYCODE_N -> Shortcut.NEW_COFFEE
+            KeyEvent.KEYCODE_COMMA -> Shortcut.SETTINGS
+            // Ctrl+Shift+Z is redo by convention, and there is nothing to redo here.
+            KeyEvent.KEYCODE_Z -> if (shift) null else Shortcut.UNDO
+            else -> null
+        }
+
         /**
          * Reads the one extra the app sends itself and drops every other. This activity is the
          * exported launcher, so any app can start it with extras, and ComponentActivity hands the
