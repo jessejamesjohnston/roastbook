@@ -100,7 +100,7 @@ class NetWeightLabelsTest {
             "Roasted on 11/12/2026\nNET WT. 12 OZ. (340g)" to 340, "Lot 4521 · Batch 12\nNET WT 12 OZ (340 g)" to 340, "$18.99 · 12 oz" to 340,
             "$1.50/oz\nNET WT 12 OZ" to 340, "$24/lb" to null, "1234 Main St, Suite 5G\nPortland OR 97214\nNET WT 12 OZ" to 340,
             "1234 Main St, Suite 5G\nPortland OR 97214\n12 OZ" to 340, "Elevation 1,800-2,100 masl\nNET WT 12 OZ (340 g)" to 340,
-            "Elevation 1,800 m\nNet wt 250 g" to 250, "Score 86.5\nNET WT 12 OZ" to 340, "bluebottlecoffee.net\nNET WT 12 OZ (340 g)" to 340,
+            "Elevation 1,800 m\nNet wt 250 g" to 250, "Score 86.5\nNET WT 12 OZ" to 340, "larkmoorcoffee.net\nNET WT 12 OZ (340 g)" to 340,
             "roaster.net · 8 oz" to 227, "NET WT 250-300 g" to null, "NET WT\n12 OZ (340 g)" to 340, "NET WT 12\nOZ (340 g)" to 340,
             "NET WT 12 OZ\n(340 g)" to 340, "NET WT 12 OZ (340" to 340, "NET WT 12 OZ\n340 g" to 340,
         )) add(t, w, "context")

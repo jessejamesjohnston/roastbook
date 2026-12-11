@@ -107,7 +107,7 @@ class CoffeeRepositoryTest {
 
     @Test fun clearingTheSourceSticks() = runTest {
         insert("s9", CoffeeState.LOGGED)
-        repo.setSource("s9", "Trade")
+        repo.setSource("s9", "Bazaar")
         assertNotNull(db.coffeeDao().get("s9")!!.sourceId)
         repo.setSource("s9", null)
         assertNull(db.coffeeDao().get("s9")!!.sourceId)
@@ -123,10 +123,10 @@ class CoffeeRepositoryTest {
     // --- Sources: one per name, whatever its spacing or case ---
 
     @Test fun ensureSourceIgnoresWhitespaceAndCase() = runTest {
-        val first = repo.ensureSource("Trade")
-        assertEquals(first.id, repo.ensureSource(" Trade ").id)
-        assertEquals(first.id, repo.ensureSource("trade").id)
-        assertEquals("Trade", first.name)
+        val first = repo.ensureSource("Bazaar")
+        assertEquals(first.id, repo.ensureSource(" Bazaar ").id)
+        assertEquals(first.id, repo.ensureSource("bazaar").id)
+        assertEquals("Bazaar", first.name)
     }
 
     // --- "Where you bought it" seeds: new installs only ---
@@ -143,7 +143,7 @@ class CoffeeRepositoryTest {
         // A journal from an earlier version: its old seeds, one typed by the user, a coffee using an old seed.
         val old = listOf(
             dev.roastbook.app.data.db.SourceEntity("seed:tasting-club", "Tasting Club", isSeed = true, createdAt = 1),
-            dev.roastbook.app.data.db.SourceEntity("seed:trade", "Trade", isSeed = true, createdAt = 1),
+            dev.roastbook.app.data.db.SourceEntity("seed:bazaar", "Bazaar", isSeed = true, createdAt = 1),
             dev.roastbook.app.data.db.SourceEntity("seed:roaster-direct", "Roaster direct", isSeed = true, createdAt = 1),
             dev.roastbook.app.data.db.SourceEntity("u1", "Corner shop", isSeed = false, createdAt = 2),
         )
@@ -253,7 +253,7 @@ class CoffeeRepositoryTest {
         repo.edit("e2") { it.copy(roaster = "After") }
         repo.rate("e2", aroma = 4, flavor = 4, finish = 5, acidity = null, body = null, buyAgain = true, notes = "lovely")
         repo.setReminder("e2", 99L)
-        repo.setSource("e2", "Trade")
+        repo.setSource("e2", "Bazaar")
         val c = db.coffeeDao().get("e2")!!
         assertEquals(listOf("roaster"), c.userEdited)
         assertEquals(CoffeeState.RATED, c.state)

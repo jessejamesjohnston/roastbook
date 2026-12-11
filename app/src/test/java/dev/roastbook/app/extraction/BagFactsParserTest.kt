@@ -57,7 +57,7 @@ class BagFactsParserTest {
             roaster: STILLWICK ROASTERS
             coffee_name: HALF LIGHT
             origin_country: null
-            producer: TEODORO BALLEN AND ROSALBA NÚÑEZ BALLEN
+            producer: TOMÁS ARDILA AND LUCÍA PEÑA ARDILA
             varietal: [
               "SIDRA"
             ]
@@ -69,7 +69,7 @@ class BagFactsParserTest {
         val f = BagFactsParser.parse(raw)!!
         assertEquals("STILLWICK ROASTERS", f.roaster)
         assertEquals("HALF LIGHT", f.coffeeName)
-        assertEquals("TEODORO BALLEN AND ROSALBA NÚÑEZ BALLEN", f.producer)
+        assertEquals("TOMÁS ARDILA AND LUCÍA PEÑA ARDILA", f.producer)
         assertNull(f.originCountry)
         assertEquals(listOf("SIDRA"), f.varietal)
         assertEquals(listOf("ORANGE BLOSSOM", "APRICOT", "LYCHEE", "HONEYDEW"), f.tastingNotes)
@@ -232,12 +232,12 @@ class BagFactsParserTest {
         assertNull(empty.roaster)
         assertEquals("Washed", empty.process)
         // Broken JSON whose value came on the next line.
-        val nextLine = BagFactsParser.parse("{\n\"roaster\":\nResident\n\"process\": \"Washed\"\n}")!!
-        assertEquals("Resident", nextLine.roaster)
+        val nextLine = BagFactsParser.parse("{\n\"roaster\":\nNorthwind\n\"process\": \"Washed\"\n}")!!
+        assertEquals("Northwind", nextLine.roaster)
         assertEquals("Washed", nextLine.process)
         // Valid JSON with a list where text belongs.
-        val listed = BagFactsParser.parse("""{"roaster": ["Resident", "Larkmoor"], "process": []}""")!!
-        assertEquals("Resident, Larkmoor", listed.roaster)
+        val listed = BagFactsParser.parse("""{"roaster": ["Northwind", "Larkmoor"], "process": []}""")!!
+        assertEquals("Northwind, Larkmoor", listed.roaster)
         assertNull(listed.process)
     }
 }
