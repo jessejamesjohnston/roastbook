@@ -474,6 +474,71 @@ class SettingsViewModelTest {
         assertEquals(restoreFailed(R.string.error_backup_corrupt), confirmFails(damaged))
     }
 
+    /** The first half of [zip]: the file an interrupted copy leaves. The half ends inside the database, the first and largest entry. */
+    private fun cutShort(zip: File): ByteArray = zip.readBytes().let { it.copyOf(it.size / 2) }
+
+    /** [zip] with a run of bytes inverted inside the database entry's compressed data, as storage that went bad would leave it. */
+    private fun brokenInside(zip: File): ByteArray = zip.readBytes().also { bytes ->
+        for (i in bytes.size / 4 until bytes.size / 4 + 64) bytes[i] = (bytes[i].toInt() xor 0xFF).toByte()
+    }
+
+    /** A coffee and a photo file added after the backup was made: a refused restore must leave both exactly as they are. */
+    private class JournalSince(private val rig: SettingsRig) {
+        private val id = java.util.UUID.randomUUID().toString()
+        private val photo = File(rig.graph.photos.root, "$id/${java.util.UUID.randomUUID()}.jpg")
+        private val bytes = ByteArray(32) { it.toByte() }
+        private val before: Set<String>
+
+        init {
+            runBlocking { rig.graph.insertCoffee(id) { copy(roaster = "Larkmoor") } }
+            photo.parentFile!!.mkdirs()
+            photo.writeBytes(bytes)
+            before = ids()
+        }
+
+        private fun ids() = runBlocking { rig.graph.dao.allIds() }.toSet()
+
+        fun assertUntouched() {
+            assertTrue(id in before)
+            assertEquals(before, ids())
+            assertTrue(photo.readBytes().contentEquals(bytes))
+            assertFalse(dev.roastbook.app.data.backup.RestoreJournal.marker(rig.context).exists())
+            assertTrue(rig.context.filesDir.listFiles().orEmpty().none { it.name.startsWith("photos.old-") })
+        }
+    }
+
+    @Test fun aBackupCutShortIsRefusedAsDamagedWhenItIsPicked() {
+        val zip = rig.backupZip(n = 2)
+        val journal = JournalSince(rig)
+        val cut = File(rig.scratch, "cut.zip").apply { writeBytes(cutShort(zip)) }
+        assertEquals(restoreFailed(R.string.error_backup_corrupt), pickFails(Uri.fromFile(cut)))
+        journal.assertUntouched()
+    }
+
+    @Test fun aBackupWithBrokenCompressedDataIsRefusedAsDamagedWhenItIsPicked() {
+        val zip = rig.backupZip(n = 2)
+        val journal = JournalSince(rig)
+        val broken = File(rig.scratch, "broken.zip").apply { writeBytes(brokenInside(zip)) }
+        assertEquals(restoreFailed(R.string.error_backup_corrupt), pickFails(Uri.fromFile(broken)))
+        journal.assertUntouched()
+    }
+
+    @Test fun aBackupCutShortAfterItWasPickedIsRefusedAsDamagedAndTheJournalStays() {
+        val zip = rig.backupZip(n = 2)
+        val journal = JournalSince(rig)
+        val m = confirmFails(zip) { zip.writeBytes(cutShort(zip)) }
+        assertEquals(restoreFailed(R.string.error_backup_corrupt), m)
+        journal.assertUntouched()
+    }
+
+    @Test fun aBackupWhoseCompressedDataBreaksAfterItWasPickedIsRefusedAsDamagedAndTheJournalStays() {
+        val zip = rig.backupZip(n = 2)
+        val journal = JournalSince(rig)
+        val m = confirmFails(zip) { zip.writeBytes(brokenInside(zip)) }
+        assertEquals(restoreFailed(R.string.error_backup_corrupt), m)
+        journal.assertUntouched()
+    }
+
     @Test fun aBackupFromANewerAppVersionAsksForAnUpdate() {
         val future = rig.rewriteZip(rig.backupZip(n = 1)) { name, bytes ->
             if (name == BackupManager.MANIFEST_ENTRY) bytes.decodeToString().replace(Regex("\"schemaVersion\":\\d+"), "\"schemaVersion\":99")

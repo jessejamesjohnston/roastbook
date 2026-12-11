@@ -29,6 +29,8 @@ import dev.roastbook.app.reminders.ReminderScheduler
 import dev.roastbook.app.update.UpdateCheckResult
 import dev.roastbook.app.update.UpdateChecker
 import dev.roastbook.app.update.WeeklyUpdateCheck
+import java.io.EOFException
+import java.util.zip.ZipException
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -304,6 +306,9 @@ class SettingsViewModel @Inject constructor(
         is RestoreError.BadArchive -> R.string.error_backup_bad_archive
         is RestoreError.Changed -> R.string.error_backup_changed
         is RestoreError.NoSpace -> R.string.error_backup_space
+        // The zip reader's own refusals: a file that ends early (an interrupted copy) or compressed
+        // data that no longer decodes. The file was reached; it is the backup that is damaged.
+        is EOFException, is ZipException -> R.string.error_backup_corrupt
         else -> R.string.error_backup_io
     }
 
