@@ -55,7 +55,7 @@ class AutoBackupAdopterTest {
         AutoBackupAdopter.adoptIfNeeded(context, live)
 
         assertFalse("the snapshot may be rebuilt from the live library again", AutoBackupAdopter.dbAdoptionPending(context))
-        assertFalse(AutoBackupAdopter.adoptedWithoutOriginals(context))
+        assertFalse(adoptedWithoutOriginals(context))
         val kept = open(live)
         try { assertEquals(listOf(newId), kept.coffeeDao().allCoffees().map { it.id }) } finally { kept.close() }
         context.getDatabasePath(live).delete()

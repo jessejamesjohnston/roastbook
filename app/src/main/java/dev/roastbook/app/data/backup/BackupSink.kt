@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
-import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 
@@ -70,16 +69,4 @@ class SafSink(private val context: Context, private val tree: Uri) : BackupSink 
 
     /** Deletes the document created for [name] when we made it in this run (its display name may differ), else by name. */
     override fun delete(name: String): Boolean = (inFlight.remove(name) ?: dir.findFile(name))?.delete() ?: false
-}
-
-/** [BackupSink] over a plain directory, created if missing; used by tests. */
-class DirectorySink(private val dir: File) : BackupSink {
-    init { dir.mkdirs() }
-    override fun displayName(): String = dir.name
-    override fun list(): List<BackupFile> = dir.listFiles()
-        ?.filter { it.isFile }
-        ?.map { f -> BackupFile(f.name, f.length(), f.lastModified()) { f.inputStream() } } ?: emptyList()
-    override fun openForWrite(tempName: String): OutputStream = File(dir, tempName).outputStream()
-    override fun finish(tempName: String, finalName: String): Boolean = File(dir, tempName).renameTo(File(dir, finalName))
-    override fun delete(name: String): Boolean = File(dir, name).delete()
 }

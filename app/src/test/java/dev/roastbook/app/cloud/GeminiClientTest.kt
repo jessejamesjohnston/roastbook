@@ -100,7 +100,7 @@ class GeminiClientTest {
         val r = client.checkKey(pasted, "m")
         assertTrue(r.isFailure)
         assertFalse("the key is not in the message", r.exceptionOrNull()!!.message!!.contains("FAKEFAKE"))
-        assertFalse(safeFailureReason(r.exceptionOrNull(), pasted).contains("FAKEFAKE"))
+        assertFalse("nor in what a log prints of the failure", r.exceptionOrNull().toString().contains("FAKEFAKE"))
         assertEquals("nothing was sent", 0, server.requestCount)
     }
 

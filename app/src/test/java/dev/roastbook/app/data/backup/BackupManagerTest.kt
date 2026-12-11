@@ -321,7 +321,7 @@ class BackupManagerTest {
         val fresh = "fresh-${UUID.randomUUID()}.db"
         AutoBackupAdopter.adoptIfNeeded(context, fresh)
         assertFalse(context.getDatabasePath(fresh).exists())
-        assertFalse(AutoBackupAdopter.adoptedWithoutOriginals(context))
+        assertFalse(adoptedWithoutOriginals(context))
     }
 
     /**
@@ -362,7 +362,7 @@ class BackupManagerTest {
         val live = context.getDatabasePath(fresh)
         assertTrue(live.exists())
         assertFalse(File(live.path + ".tmp").exists())
-        assertTrue(AutoBackupAdopter.adoptedWithoutOriginals(context))
+        assertTrue(adoptedWithoutOriginals(context))
         val landed = File(photos.root, ids[0]).listFiles()!!.map { it.name }
         assertTrue(landed.any { it.endsWith(".thumb.jpg") })
         assertFalse(landed.any { it.endsWith(".part") })
@@ -383,7 +383,7 @@ class BackupManagerTest {
         AutoBackupAdopter.adoptIfNeeded(context, fresh)
 
         assertTrue(File(photos.root, ids[0]).listFiles()!!.any { it.name.endsWith(".thumb.jpg") })
-        assertTrue(AutoBackupAdopter.adoptedWithoutOriginals(context))
+        assertTrue(adoptedWithoutOriginals(context))
         assertFalse(File(dir, "adopting").exists())
         context.getDatabasePath(fresh).delete()
     }

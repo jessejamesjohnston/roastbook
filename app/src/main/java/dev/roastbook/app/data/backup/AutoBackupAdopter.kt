@@ -153,9 +153,6 @@ object AutoBackupAdopter {
         head.contentEquals(SQLITE_HEADER)
     }.getOrDefault(false)
 
-    /** True once a snapshot was adopted and no full restore has happened since (photos are thumbs only). */
-    fun adoptedWithoutOriginals(context: Context): Boolean = File(snapshotDir(context), ADOPTED_MARKER).exists()
-
     /** Drops the snapshot and both markers: it describes a library that is about to be replaced. */
     fun discardSnapshot(context: Context) {
         snapshotDir(context).deleteRecursively()

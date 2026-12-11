@@ -40,15 +40,9 @@ class GeminiRequestException(val code: Int, message: String, val reason: String?
 /** The saved key has characters no API key has; nothing was sent. The message never holds the key. */
 class UnusableKeyException : IOException("the saved key has characters an API key can't contain; paste it again")
 
-/** Text about a failed call that is safe to show or log: never the key, at most 160 characters. */
-fun safeFailureReason(e: Throwable?, key: String?): String {
-    val raw = e?.message ?: e?.let { it::class.simpleName } ?: "failed"
-    return (if (key.isNullOrEmpty()) raw else raw.replace(key, "[key]")).take(160)
-}
-
 /**
  * What went wrong with a cloud call, in the person's terms. The screen shows [message], never the
- * exception text; [safeFailureReason] stays for logs.
+ * exception text.
  */
 enum class CloudFailure {
     /** Google refused the key (bad, revoked, or not allowed for this API). */
