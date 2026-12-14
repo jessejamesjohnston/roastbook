@@ -49,8 +49,8 @@ import androidx.compose.ui.unit.dp
  *   switch calls [onClick]. A screen reader hears it as one button, "[title], [subtitle]", and
  *   hears a new [subtitle] (an answer) when it changes.
  * - The switch: its own focus stop, labeled [switchLabel] with its state, since it has no visible
- *   label of its own; the subtitle says what it does. Its end edge lines up with other rows'
- *   trailing icons.
+ *   label of its own; the subtitle says what it does. Its drawn end edge lines up with the drawn
+ *   end of the About rows' open-in-browser arrows.
  * - Each target is at least 48dp each way and draws its own focus ring; the keyboard reaches the
  *   row, then the switch. The arrangement is the same at every width: only the title and subtitle
  *   wrap. Relative placement, so a right-to-left layout mirrors it.
@@ -69,7 +69,7 @@ internal fun TwoTargetSwitchRow(
     barOrder: BarFocusOrder? = null,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(modifier.fillMaxWidth().padding(end = RowEndPadding), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().padding(end = SwitchEndPadding), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier
                 .weight(1f)
@@ -118,5 +118,10 @@ internal fun TwoTargetSwitchRow(
     }
 }
 
-/** The same end padding as the About rows's, so the switch's end meets the other rows' trailing icons. */
-private val RowEndPadding = 8.dp
+/**
+ * Where the switch ends, measured from the row's end. The About rows put a 20dp open-in-browser
+ * arrow at an 8dp end padding, but the arrow's glyph spans 3 to 21 of its icon's 24 units, so its
+ * drawing stops 20 x 3/24 = 2.5dp inside its box. The switch's track is drawn to the edge of its
+ * box, so it sits that much further in for the two drawn edges to meet.
+ */
+internal val SwitchEndPadding = 8.dp + 2.5.dp

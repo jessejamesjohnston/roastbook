@@ -271,7 +271,7 @@ private fun AboutRow(icon: ImageVector, title: String, subtitle: String, kind: A
         when (kind) {
             AboutRowKind.IN_APP ->
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = muted, modifier = Modifier.size(24.dp))
-            // At the row's 8dp end padding, so its edge meets the updates switch's.
+            // At the row's 8dp end padding; the updates switch sits further in so their drawn edges meet.
             AboutRowKind.BROWSER, AboutRowKind.EMAIL ->
                 Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, tint = muted, modifier = Modifier.size(20.dp))
         }

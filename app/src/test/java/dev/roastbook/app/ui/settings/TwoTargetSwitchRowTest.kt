@@ -142,7 +142,7 @@ class TwoTargetSwitchRowTest {
         assertEquals(0, presses)
     }
 
-    /** Same arrangement at every width: the switch on the row's line, at the far end, 8dp in like the About rows' trailing icons. */
+    /** Same arrangement at every width: the switch on the row's line, at the far end, where the About rows' arrows are drawn to. */
     private fun sameArrangement() {
         show()
         val r = row().box()
@@ -150,7 +150,7 @@ class TwoTargetSwitchRowTest {
         val whole = compose.onNodeWithTag("whole").box()
         assertTrue("the switch is beside the row, not below it", s.top < r.bottom && s.bottom > r.top)
         assertTrue("the row ends before the switch", r.right <= s.left)
-        assertEquals("the switch's end sits where the About rows' trailing icons end", whole.right - px(8f), s.right, px(1f))
+        assertEquals("the switch's end sits where the About rows' arrows are drawn to", whole.right - px(SwitchEndPadding.value), s.right, px(1f))
         assertFalse("nothing overlaps", r.overlaps(s))
     }
 
