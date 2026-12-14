@@ -47,6 +47,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.autofill.ContentDataType
+import androidx.compose.ui.semantics.contentDataType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import dev.roastbook.app.R
@@ -196,7 +198,12 @@ internal fun CloudCard(vm: SettingsViewModel, settings: UserSettings) {
             isError = refusal != null,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
-            modifier = Modifier.fillMaxWidth().semantics { if (refusal != null) error(refusal) },
+            modifier = Modifier.fillMaxWidth().semantics {
+                if (refusal != null) error(refusal)
+                // A password field invites autofill to offer saved passwords as soon as Tab reaches
+                // it, and its popup takes the keyboard. A pasted API key is never one of those.
+                contentDataType = ContentDataType.None
+            },
         )
         if (refusal != null) {
             Text(

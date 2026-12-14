@@ -6,6 +6,7 @@ import android.net.Uri
 import android.text.format.DateUtils
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.autofill.ContentDataType
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -411,6 +412,17 @@ class SettingsScreenTest {
         assertTrue(gone(str(R.string.settings_cloud_test)))
         assertTrue(gone(str(R.string.settings_cloud_remove)))
         assertTrue(compose.onAllNodes(hasSetTextAction() and hasText(str(R.string.settings_cloud_model))).fetchSemanticsNodes().isEmpty())
+    }
+
+    /**
+     * The key field is a password field, so Android's autofill would offer saved passwords the
+     * moment Tab reaches it, and its popup would take the keyboard. An API key is pasted from the
+     * provider, never one of the person's passwords: the field is kept out of autofill.
+     */
+    @Test fun theKeyFieldIsNotAnAutofillTarget() {
+        show()
+        val config = keyField.fetchSemanticsNode().config
+        assertEquals(ContentDataType.None, config.getOrElseNullable(SemanticsProperties.ContentDataType) { null })
     }
 
     @Test fun savingAKeyShowsItsLastFourCharactersAndClearsTheField() {
