@@ -36,6 +36,8 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -63,7 +65,7 @@ import dev.roastbook.app.data.db.SourceEntity
 @Composable
 fun HistoryHeader(
     filter: HistoryFilter, sources: List<SourceEntity>, count: Int, unrated: Int, backupNudge: BackupNudge?,
-    sort: HistorySort, descending: Boolean,
+    sort: HistorySort, descending: Boolean, filtersFocus: FocusRequester,
     onClearFilters: () -> Unit, onOpenFilters: () -> Unit, onSettings: () -> Unit,
     onSearch: (String) -> Unit, onSort: (HistorySort) -> Unit,
 ) {
@@ -80,7 +82,7 @@ fun HistoryHeader(
         val filtered = filter.isActive
         IconButton(
             onClick = onOpenFilters,
-            modifier = Modifier.clip(CircleShape)
+            modifier = Modifier.focusRequester(filtersFocus).clip(CircleShape)
                 .background(if (filtered) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer).focusRing(CircleShape, onFill = true),
         ) {
             Icon(Icons.Default.Tune, contentDescription = stringResource(R.string.history_filters),

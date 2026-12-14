@@ -9,10 +9,19 @@ import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -59,9 +68,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowDialog
 import org.robolectric.annotation.Config
 
 /** The History list: rows, search, sort, filters, the backup banner and the sheets it opens. */
+@OptIn(ExperimentalTestApi::class)
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = HiltTestApplication::class)
@@ -153,6 +164,29 @@ class HistoryScreenTest {
     }
 
     // Empty book, header, banner
+
+    /**
+     * With a keyboard attached, Android gives a window its default focus as it opens (and on the
+     * first Tab when nothing holds focus), which reaches Compose as a search downward from the top
+     * left. On a wide window that search prefers the search field, close to the left edge, over
+     * Filters at the far end, so Filters and Settings came last. Reading order starts at the top bar.
+     */
+    @Config(qualifiers = "w1280dp-h800dp")
+    @Test fun aWindowsDefaultFocusIsFiltersNotTheSearchField() {
+        show(vm())
+        compose.runOnUiThread { compose.activity.window.decorView.restoreDefaultFocus() }
+        compose.waitForIdle()
+        val focused = compose.onAllNodes(isFocused()).fetchSemanticsNodes().map { it.config }
+        assertTrue("focus went to $focused", focused.any { it.getOrElseNullable(SemanticsProperties.ContentDescription) { null } == listOf(str(R.string.history_filters)) })
+    }
+
+    /** Only the window's default focus and Tab are sent to Filters: selecting the search field focuses it. */
+    @Config(qualifiers = "w1280dp-h800dp")
+    @Test fun selectingTheSearchFieldStillFocusesIt() {
+        show(vm())
+        compose.onNode(hasSetTextAction()).performClick()
+        compose.onNode(hasSetTextAction()).assertIsFocused()
+    }
 
     @Test fun anEmptyBookShowsTheWelcomeAndNoBackupBanner() {
         show(vm())
@@ -486,6 +520,35 @@ class HistoryScreenTest {
         }
         val gaps = bounds.zipWithNext().filter { (a, b) -> a.top == b.top }.map { (a, b) -> slot(b).first - slot(a).second }
         assertTrue("gaps $gaps bounds $bounds", gaps.isNotEmpty() && gaps.all { kotlin.math.abs(it - gaps.first()) <= 1f })
+    }
+
+    /**
+     * Escape closes the sheet however it was opened and wherever focus sits: opened with a tap,
+     * nothing in it holds focus; opened with Enter on Filters, focus is on the drag handle; or on a
+     * row after Tab. The key goes to the sheet's own window, as a keyboard's does. The list stays.
+     */
+    @Test fun escapeClosesTheFilterSheetWithNothingFocusedOnTheDragHandleOrOnARow() {
+        show(vm())
+        for (way in listOf("tap", "enter", "row")) {
+            // A tap puts the device in touch mode, where opening the sheet focuses nothing in it.
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(way == "tap")
+            val filters = compose.onNodeWithContentDescription(str(R.string.history_filters))
+            if (way == "tap") filters.performClick() else {
+                filters.requestFocus()
+                filters.performKeyInput { pressKey(Key.Enter) }
+            }
+            waitForText(str(R.string.filter_title))
+            if (way == "row") compose.onNode(isDialog()).performKeyInput { pressKey(Key.Tab) }
+            val sheetFocused = compose.onAllNodes(isFocused() and hasAnyAncestor(isDialog())).fetchSemanticsNodes().isNotEmpty()
+            assertEquals("focus in the sheet after $way", way != "tap", sheetFocused)
+            val sheet = ShadowDialog.getLatestDialog()
+            compose.runOnUiThread {
+                sheet.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_ESCAPE))
+                sheet.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_ESCAPE))
+            }
+            try { waitGone(str(R.string.filter_title)) } catch (e: AssertionError) { throw AssertionError("Escape left the sheet open after $way", e) }
+            compose.onNodeWithText(str(R.string.history_empty_title)).assertExists()
+        }
     }
 
     @Test fun theRoasterPickerListsTheBooksRoastersAndAnyLiftsIt() {

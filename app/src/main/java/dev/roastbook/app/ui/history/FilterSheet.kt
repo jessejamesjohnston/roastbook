@@ -1,6 +1,7 @@
 package dev.roastbook.app.ui.history
 
 import androidx.compose.foundation.shape.CircleShape
+import dev.roastbook.app.ui.components.CloseOnEscape
 import dev.roastbook.app.ui.components.focusRing
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +34,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,7 +68,10 @@ fun FilterSheet(
     // so on a laptop window the date chips could not be brought into view. Taller than the window,
     // the column scrolls to its last row.
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        // Slides away as it does for Back, then reports closed.
+        CloseOnEscape { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
             Text(stringResource(R.string.filter_title), style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { heading() })

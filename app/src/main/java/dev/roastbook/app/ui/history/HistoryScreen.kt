@@ -35,6 +35,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -115,7 +119,16 @@ fun HistoryScreen(
     val sheetFor by vm.triedSheetFor.collectAsState()
     val ratingTarget by vm.ratingTarget.collectAsState()
 
+    // Reading order starts at the top bar. With a keyboard attached, Android gives the window its
+    // default focus by searching downward from the top left, which on a wide window lands on the
+    // search field and leaves Filters and Settings until after the add button. Focus that arrives
+    // that way, or by Tab from outside the list, goes to Filters instead. With the list scrolled
+    // past the top bar, Filters is not composed, the request finds nothing, and the default applies.
+    val filtersFocus = remember { FocusRequester() }
     Scaffold(
+        modifier = Modifier.focusProperties {
+            onEnter = { if (requestedFocusDirection == FocusDirection.Down || requestedFocusDirection == FocusDirection.Next) filtersFocus.requestFocus() }
+        }.focusGroup(),
         containerColor = MaterialTheme.colorScheme.surface,
         floatingActionButton = {
             FloatingActionButton(
@@ -134,7 +147,7 @@ fun HistoryScreen(
             item {
                 HistoryHeader(
                     filter = filter, sources = sources, count = count, unrated = unrated, backupNudge = backupNudge,
-                    sort = sort, descending = descending,
+                    sort = sort, descending = descending, filtersFocus = filtersFocus,
                     onClearFilters = vm::clearFilters, onOpenFilters = { filterSheet = true }, onSettings = onSettings,
                     onSearch = vm::setSearch, onSort = vm::tapSort,
                 )
