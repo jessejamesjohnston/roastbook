@@ -523,32 +523,47 @@ class HistoryScreenTest {
     }
 
     /**
-     * Escape closes the sheet however it was opened and wherever focus sits: opened with a tap,
-     * nothing in it holds focus; opened with Enter on Filters, focus is on the drag handle; or on a
-     * row after Tab. The key goes to the sheet's own window, as a keyboard's does. The list stays.
+     * Escape closes a sheet however it was opened and wherever focus sits: opened with a tap,
+     * nothing in it holds focus; opened from the keyboard, focus is on the drag handle; or on a row
+     * after Tab. The key goes to the sheet's own window, as a keyboard's does. [open] opens the
+     * sheet for "tap", "enter" or "row"; [title] is text only the sheet shows; [closed] checks what
+     * closing it left behind.
      */
-    @Test fun escapeClosesTheFilterSheetWithNothingFocusedOnTheDragHandleOrOnARow() {
-        show(vm())
+    private fun escapeClosesEachWay(title: String, open: (way: String) -> Unit, closed: () -> Unit) {
         for (way in listOf("tap", "enter", "row")) {
-            // A tap puts the device in touch mode, where opening the sheet focuses nothing in it.
+            // A tap puts the device in touch mode, where opening a sheet focuses nothing in it.
             androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(way == "tap")
-            val filters = compose.onNodeWithContentDescription(str(R.string.history_filters))
-            if (way == "tap") filters.performClick() else {
-                filters.requestFocus()
-                filters.performKeyInput { pressKey(Key.Enter) }
-            }
-            waitForText(str(R.string.filter_title))
+            open(way)
+            waitForText(title)
             if (way == "row") compose.onNode(isDialog()).performKeyInput { pressKey(Key.Tab) }
-            val sheetFocused = compose.onAllNodes(isFocused() and hasAnyAncestor(isDialog())).fetchSemanticsNodes().isNotEmpty()
+            // Unmerged: a row that merges its parts (a score row) reports focus on the part that holds it.
+            val sheetFocused = compose.onAllNodes(isFocused() and hasAnyAncestor(isDialog()), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
             assertEquals("focus in the sheet after $way", way != "tap", sheetFocused)
             val sheet = ShadowDialog.getLatestDialog()
             compose.runOnUiThread {
                 sheet.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_ESCAPE))
                 sheet.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_ESCAPE))
             }
-            try { waitGone(str(R.string.filter_title)) } catch (e: AssertionError) { throw AssertionError("Escape left the sheet open after $way", e) }
-            compose.onNodeWithText(str(R.string.history_empty_title)).assertExists()
+            try { waitGone(title) } catch (e: AssertionError) { throw AssertionError("Escape left the sheet open after $way", e) }
+            closed()
         }
+    }
+
+    /** Taps [node], or focuses it and presses Enter, as [way] says. */
+    private fun tapOrEnter(node: androidx.compose.ui.test.SemanticsNodeInteraction, way: String) {
+        if (way == "tap") node.performClick() else {
+            node.requestFocus()
+            node.performKeyInput { pressKey(Key.Enter) }
+        }
+    }
+
+    @Test fun escapeClosesTheFilterSheetWithNothingFocusedOnTheDragHandleOrOnARow() {
+        show(vm())
+        escapeClosesEachWay(
+            str(R.string.filter_title),
+            open = { way -> tapOrEnter(compose.onNodeWithContentDescription(str(R.string.history_filters)), way) },
+            closed = { compose.onNodeWithText(str(R.string.history_empty_title)).assertExists() },
+        )
     }
 
     @Test fun theRoasterPickerListsTheBooksRoastersAndAnyLiftsIt() {
@@ -628,6 +643,21 @@ class HistoryScreenTest {
         compose.onNodeWithText(str(R.string.detail_cancel)).performClick()
         waitGone(str(R.string.rate_title))
         assertEquals(CoffeeState.LOGGED, row("c1")!!.state)
+    }
+
+    @Test fun escapeClosesTheRatingSheetWithoutRatingWithNothingFocusedOnTheDragHandleOrOnARow() {
+        insert("c1") { copy(coffeeName = "Harbor Fog", aroma = 4, flavor = 4, finish = 4, extractionSource = ExtractionSource.OCR) }
+        val vm = vm()
+        show(vm)
+        waitForText("Harbor Fog")
+        escapeClosesEachWay(
+            str(R.string.rate_title),
+            open = { way -> tapOrEnter(compose.onNodeWithText(str(R.string.row_unrated_cta)), way) },
+            closed = {
+                waitFor { vm.ratingTarget.value == null }
+                assertEquals(CoffeeState.LOGGED, row("c1")!!.state)
+            },
+        )
     }
 
     @Test fun addDetailsWithAnIncompleteRatingHandsTheDraftToTheEditorWithoutSaving() {
@@ -716,6 +746,27 @@ class HistoryScreenTest {
         assertTrue(launched.isEmpty())
         assertTrue(row("c1")!!.remindAt != null)
         assertNull(vm.triedSheetFor.value)
+    }
+
+    /**
+     * The question opens on its own after a coffee is logged, so "tap" and "enter" here mean it
+     * opened in touch mode or with a keyboard in use. Escape answers nothing and sets no reminder.
+     */
+    @Test fun escapeClosesTheTriedQuestionWithNothingFocusedOnTheDragHandleOrOnARow() {
+        insert("c1") { copy(coffeeName = "Harbor Fog", extractionSource = ExtractionSource.OCR) }
+        val handle = SavedStateHandle(mapOf("triedSheetFor" to null))
+        val vm = HistoryViewModel(handle, repo, pending, backupPrefs)
+        show(vm)
+        waitForText("Harbor Fog")
+        escapeClosesEachWay(
+            str(R.string.sheet_tried_title),
+            open = { compose.runOnIdle { handle["triedSheetFor"] = "c1" } },
+            closed = {
+                assertNull(vm.triedSheetFor.value)
+                assertNull(vm.ratingTarget.value)
+                assertNull(row("c1")!!.remindAt)
+            },
+        )
     }
 
     /** Not now is remembered: the next reminder is stored without the reason or Android's question. */

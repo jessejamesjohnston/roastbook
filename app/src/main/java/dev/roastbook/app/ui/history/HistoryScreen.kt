@@ -1,5 +1,9 @@
 package dev.roastbook.app.ui.history
 
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.rememberCoroutineScope
+import dev.roastbook.app.ui.components.CloseOnEscape
+import kotlinx.coroutines.launch
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.foundation.shape.CircleShape
 import dev.roastbook.app.ui.components.focusRing
@@ -227,7 +231,12 @@ fun HistoryScreen(
 private fun TriedSheet(
     coffeeId: String, vm: HistoryViewModel, notifAsk: PermissionAskState, onExplain: () -> Unit, onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
+    // The sheet's usual state, held here so Escape can slide it away.
+    val sheetState = rememberModalBottomSheetState()
+    val scope = rememberCoroutineScope()
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        // Slides away as it does for Back, then reports closed, answering nothing.
+        CloseOnEscape { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } }
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
             Text(stringResource(R.string.sheet_tried_title), style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { heading() })

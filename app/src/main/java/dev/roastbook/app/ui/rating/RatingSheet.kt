@@ -27,6 +27,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.rememberCoroutineScope
+import dev.roastbook.app.ui.components.CloseOnEscape
+import kotlinx.coroutines.launch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -69,7 +72,10 @@ fun RatingSheet(coffee: CoffeeEntity, accent: Color, onSave: (RatingDraft) -> Un
     // Opens fully expanded: a half-open sheet in a short window (a desktop window that is not
     // maximized) put Save and Cancel below its edge until it was dragged up.
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        // Slides away as it does for Back, then reports closed, without saving.
+        CloseOnEscape { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } }
         Column(Modifier.imePadding().padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
             // The scores scroll; the actions below stay pinned, so they are on screen at any window height.
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
