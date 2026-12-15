@@ -4,6 +4,32 @@ All notable changes to Roastbook are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the app's
 `versionName`. Versions 0.2.0 to 0.3.5 were private test builds and were not published.
 
+## [0.4.3] - 2026-12-14
+
+### Added
+
+- With a keyboard, Escape closes the Filters sheet, the rating sheet, and the "Have you tried it
+  yet?" question, as Back does. The rating sheet closes without saving, and the question closes
+  without an answer.
+- With a keyboard, Ctrl+Z puts back a photo you just removed while adding a coffee, for as long
+  as Undo is offered. Android's list of keyboard shortcuts names it.
+
+### Changed
+
+- In the journal with a keyboard, focus starts on Filters, then Settings, the search field, and
+  the chips. In a wide window it used to start on the search field, so Filters and Settings came
+  last, after the add button.
+- Settings, About: the Check weekly switch ends in line with the arrows on the rows above and
+  below it. It stood about 2dp past them.
+
+### Fixed
+
+- Restoring from a backup file that was cut short, or whose contents are broken, now says the
+  backup is damaged and to try an older one. It used to say the folder couldn't be reached.
+- The Gemini API key field in Settings is no longer offered to Android's autofill. Reaching it
+  with Tab used to ask autofill for suggestions, which a password manager could show over the
+  page.
+
 ## [0.4.2] - 2026-12-04
 
 ### Changed
