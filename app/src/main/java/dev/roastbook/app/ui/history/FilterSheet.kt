@@ -71,7 +71,8 @@ fun FilterSheet(
     val scope = rememberCoroutineScope()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
         // Slides away as it does for Back, then reports closed.
-        CloseOnEscape { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } }
+        // A slide cut short (a finger catches the sheet, or Escape again) leaves it open, as Material does.
+        CloseOnEscape { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) onDismiss() } }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
             Text(stringResource(R.string.filter_title), style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { heading() })

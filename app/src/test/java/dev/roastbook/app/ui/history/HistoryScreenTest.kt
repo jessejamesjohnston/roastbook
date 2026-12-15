@@ -549,6 +549,60 @@ class HistoryScreenTest {
         }
     }
 
+    /**
+     * A second Escape while the sheet slides away starts a new slide, which cuts the first one
+     * short. The sheet closes only when a slide ends with it hidden, as Material's own dismiss does:
+     * a slide cut short (by that Escape, or by a finger that catches the sheet) closes nothing. The
+     * clock is held so the check runs mid-slide. [isOpen] reads the screen's record that the sheet
+     * is open.
+     */
+    private fun aCutShortSlideClosesNothing(title: String, open: () -> Unit, isOpen: () -> Boolean) {
+        open()
+        waitForText(title)
+        val sheet = ShadowDialog.getLatestDialog()
+        fun escape() = compose.runOnUiThread {
+            sheet.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_ESCAPE))
+            sheet.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_ESCAPE))
+        }
+        compose.mainClock.autoAdvance = false
+        try {
+            escape()
+            repeat(2) { compose.mainClock.advanceTimeByFrame() }
+            escape()
+            repeat(2) { compose.mainClock.advanceTimeByFrame() }
+            assertTrue("the sheet closed when its first slide was cut short", isOpen())
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        // The second slide runs to the end and closes it.
+        waitGone(title)
+        assertFalse(isOpen())
+    }
+
+    @Test fun theFilterSheetClosesOnlyWhenItsSlideEnds() {
+        show(vm())
+        val title = str(R.string.filter_title)
+        aCutShortSlideClosesNothing(title, open = { openFilters() },
+            isOpen = { compose.onAllNodes(hasText(title)).fetchSemanticsNodes().isNotEmpty() })
+    }
+
+    @Test fun theRatingSheetClosesOnlyWhenItsSlideEnds() {
+        insert("c1") { copy(coffeeName = "Harbor Fog", extractionSource = ExtractionSource.OCR) }
+        val vm = vm()
+        show(vm)
+        waitForText("Harbor Fog")
+        aCutShortSlideClosesNothing(str(R.string.rate_title),
+            open = { compose.onNodeWithText(str(R.string.row_unrated_cta)).performClick() },
+            isOpen = { vm.ratingTarget.value != null })
+    }
+
+    @Test fun theTriedQuestionClosesOnlyWhenItsSlideEnds() {
+        insert("c1") { copy(coffeeName = "Harbor Fog", extractionSource = ExtractionSource.OCR) }
+        val vm = vm(triedSheetFor = "c1")
+        show(vm)
+        aCutShortSlideClosesNothing(str(R.string.sheet_tried_title), open = {}, isOpen = { vm.triedSheetFor.value != null })
+    }
+
     /** Taps [node], or focuses it and presses Enter, as [way] says. */
     private fun tapOrEnter(node: androidx.compose.ui.test.SemanticsNodeInteraction, way: String) {
         if (way == "tap") node.performClick() else {

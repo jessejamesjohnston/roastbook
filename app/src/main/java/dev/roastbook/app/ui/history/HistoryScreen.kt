@@ -236,7 +236,8 @@ private fun TriedSheet(
     val scope = rememberCoroutineScope()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
         // Slides away as it does for Back, then reports closed, answering nothing.
-        CloseOnEscape { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } }
+        // A slide cut short (a finger catches the sheet, or Escape again) leaves it open, as Material does.
+        CloseOnEscape { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) onDismiss() } }
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
             Text(stringResource(R.string.sheet_tried_title), style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { heading() })
