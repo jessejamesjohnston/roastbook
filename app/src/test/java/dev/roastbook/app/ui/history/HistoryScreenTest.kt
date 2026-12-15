@@ -525,9 +525,10 @@ class HistoryScreenTest {
     /**
      * Escape closes a sheet however it was opened and wherever focus sits: opened with a tap,
      * nothing in it holds focus; opened from the keyboard, focus is on the drag handle; or on a row
-     * after Tab. The key goes to the sheet's own window, as a keyboard's does. [open] opens the
-     * sheet for "tap", "enter" or "row"; [title] is text only the sheet shows; [closed] checks what
-     * closing it left behind.
+     * after Tab. The keys go to the sheet's own window, as a keyboard's do. Escape is taken only
+     * bare and only on its way up: Shift+Escape and the press alone leave the sheet open, and Tab
+     * still reaches the sheet's content and moves focus. [open] opens the sheet for "tap", "enter"
+     * or "row"; [title] is text only the sheet shows; [closed] checks what closing it left behind.
      */
     private fun escapeClosesEachWay(title: String, open: (way: String) -> Unit, closed: () -> Unit) {
         for (way in listOf("tap", "enter", "row")) {
@@ -535,15 +536,32 @@ class HistoryScreenTest {
             androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(way == "tap")
             open(way)
             waitForText(title)
-            if (way == "row") compose.onNode(isDialog()).performKeyInput { pressKey(Key.Tab) }
-            // Unmerged: a row that merges its parts (a score row) reports focus on the part that holds it.
-            val sheetFocused = compose.onAllNodes(isFocused() and hasAnyAncestor(isDialog()), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-            assertEquals("focus in the sheet after $way", way != "tap", sheetFocused)
             val sheet = ShadowDialog.getLatestDialog()
-            compose.runOnUiThread {
-                sheet.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_ESCAPE))
-                sheet.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_ESCAPE))
+            fun send(action: Int, code: Int, meta: Int = 0) = compose.runOnUiThread {
+                sheet.dispatchKeyEvent(android.view.KeyEvent(0, 0, action, code, 0, meta))
             }
+            // Unmerged: a row that merges its parts (a score row) reports focus on the part that holds it.
+            fun focusedInSheet() = compose.onAllNodes(isFocused() and hasAnyAncestor(isDialog()), useUnmergedTree = true).fetchSemanticsNodes().map { it.id }
+            if (way == "row") {
+                val before = focusedInSheet()
+                send(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_TAB)
+                send(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_TAB)
+                compose.waitForIdle()
+                assertTrue("Tab did not move focus in the sheet: $before", focusedInSheet().let { it.isNotEmpty() && it != before })
+            }
+            assertEquals("focus in the sheet after $way", way != "tap", focusedInSheet().isNotEmpty())
+            // Lets any slide a key started run to its end, then checks the sheet is still there.
+            fun assertStillOpen(after: String) {
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1_000))
+                compose.waitForIdle()
+                assertTrue("$after closed the sheet after $way", compose.onAllNodes(hasText(title, substring = true)).fetchSemanticsNodes().isNotEmpty())
+            }
+            send(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_ESCAPE, android.view.KeyEvent.META_SHIFT_ON)
+            send(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_ESCAPE, android.view.KeyEvent.META_SHIFT_ON)
+            assertStillOpen("Shift+Escape")
+            send(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_ESCAPE)
+            assertStillOpen("Escape's press, before the key came up,")
+            send(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_ESCAPE)
             try { waitGone(title) } catch (e: AssertionError) { throw AssertionError("Escape left the sheet open after $way", e) }
             closed()
         }
