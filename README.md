@@ -91,21 +91,24 @@ the help and privacy pages) open in your browser; the app does not fetch them. T
 
 ## Install
 
-Download `roastbook-<version>.apk` from the [latest release](../../releases/latest) on a device with
-Android 12 or newer, open it, and allow your browser or Files app to install apps when Android
-asks. Installing from outside a store means updates come only when you install them; Android
+On a device with Android 12 or newer, download one file from the
+[latest release](../../releases/latest): `roastbook-<version>-arm64-v8a.apk` for a phone or tablet, or
+`roastbook-<version>-x86_64.apk` for a Googlebook or Chromebook with an Intel or AMD processor. Open
+it, and allow your browser or Files app to install apps when Android asks. (They are the same app;
+each file leaves out the other's native code, which halves the download, and either installs over
+the other.) Installing from outside a store means updates come only when you install them; Android
 refuses any update not signed with the same key as the copy you have.
 
-Check the download before you install it: `SHA256SUMS` in each release lists the file's hash.
-The easy check of the signature is `scripts/release.sh --verify roastbook-<version>.apk` from a
-clone of this repository. It needs no key, but it does need `ANDROID_HOME` (or `ANDROID_SDK_ROOT`)
-pointing at an Android SDK with build-tools 35 or newer, and `unzip`; it stops and says which is
-missing. It checks the signature, compares the signing certificate with Roastbook's, and prints
-the certificate SHA-256 in this form:
+Check the download before you install it: `SHA256SUMS` in each release lists each file's hash.
+The easy check of the signature is `scripts/release.sh --verify <file>` from a clone of this
+repository. It needs no key, but it does need `ANDROID_HOME` (or `ANDROID_SDK_ROOT`) pointing at an
+Android SDK with build-tools 35 or newer, and `unzip`; it stops and says which is missing. It checks
+the signature, compares the signing certificate with Roastbook's, and prints the certificate SHA-256
+in this form:
 
 `D8:79:AD:13:90:76:D9:92:D6:37:CF:A9:E3:A4:6C:84:2C:9C:E1:99:0A:AC:2A:B6:5B:0F:D7:6E:97:76:38:E1`
 
-To check by hand, run `apksigner verify --print-certs roastbook-<version>.apk`. It prints the
+To check by hand, run `apksigner verify --print-certs <file>`. It prints the
 same value in lowercase without colons, on the line `Signer #1 certificate SHA-256 digest:`
 
 `d879ad139076d992d637cfa9e3a46c842c9ce1990aac2ab65b0fd76e977638e1`
@@ -194,9 +197,7 @@ that make the README images are in [tools/screenshots](tools/screenshots).
 
 ## Roadmap
 
-Next:
-
-- A CSV export of the journal.
+Next: a CSV export of the journal, so it can be opened in a spreadsheet.
 
 Not planned:
 

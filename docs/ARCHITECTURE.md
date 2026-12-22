@@ -289,11 +289,22 @@ background. If the coffee open in the right-hand pane disappears (a restore that
 replaced the journal), the pane goes back to the newest one. A journal with no
 coffees is one pane at every size.
 
+## Moving between pages
+
+`PageMotion` holds every page change, 300 ms at most: the old page fades out as it
+moves off, then the new one fades in as it settles, one way for opening and the other
+for Back. A back gesture drags the page off the one under it. With Android's
+animations off, pages simply appear. Routes are opened and left through
+`NavHostController.from`, which acts only for the page that is current, so the second
+tap of a double tap does nothing. The journal's list follows a chosen filter at once
+and waits only for typing, so it is already filtered when Insights hands over to it.
+
 ## Insights
 
 `Insights.from` turns the rated coffees into averages by country, process,
-roaster and roast level. It is a pure function over one query, computed when the
-screen opens and again when a rating changes; nothing is stored. Spellings that
+roaster and roast level. It is a pure function over one query, computed while the
+journal shows, so the page opens with its answer, and again when a rating changes;
+nothing is stored. Spellings that
 differ only in the case of A to Z or in the spaces around them are one value, the
 rule the journal's filters follow too. A value needs two rated coffees for an
 average. To be named the favorite it needs three, a clear lead over the overall

@@ -4,7 +4,7 @@ All notable changes to Roastbook are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the app's
 `versionName`. Versions 0.2.0 to 0.3.5 were private test builds and were not published.
 
-## [Unreleased]
+## [0.5.0] - Unreleased
 
 ### Added
 
@@ -16,6 +16,9 @@ All notable changes to Roastbook are recorded here. The format follows
 
 ### Changed
 
+- The download is half the size. A release is now two files: `arm64-v8a` for phones and tablets, and
+  `x86_64` for Googlebooks and Chromebooks with an Intel or AMD processor. Either installs over the
+  version you have.
 - In a wide window (a tablet, a foldable, a Googlebook) the page beside the list opens on your
   newest coffee, or the newest one a filter or search leaves. It used to be empty until you picked
   one. The list is narrower and the page has more of the window.
@@ -23,13 +26,28 @@ All notable changes to Roastbook are recorded here. The format follows
   cover a coffee's score.
 - A journal with no coffees shows only how to start. Search, filters and the sort chips appear with
   the first coffee.
+- Pages open one way and go back the other, in under a third of a second. They used to dissolve into
+  each other for more than twice that. A back gesture slides the page off the one under it. With
+  Android's animations off, pages change at once.
+- Small text is a little larger: chips, hints, tasting notes and the counter under the title.
 - Restoring a backup asks "Replace everything in Roastbook?" and says that nothing else on the
   device changes. It used to say "on this device".
+- The rating sheet says "Not rated" where the overall score will be. It used to show a dash.
+- Settings, About says what happens to your coffees in one sentence instead of three. The privacy
+  page it opens lists everything the app contacts.
 
 ### Fixed
 
+- A quick double tap on a page's back arrow went back twice and left the app on an empty screen. It
+  goes back once now, and a double tap on a button opens its page once.
+- A setting saved at the moment a screen opened could show its old value there until the next change.
 - At a large text size, Settings broke the backup folder's name letter by letter beside its button.
   The button now goes under the name.
+- With a screen reader, the chosen sort chip can be pressed again to turn the order round. It was
+  announced as already chosen, with nothing to press. It now says the order it is in, and says the new
+  one when it changes.
+- With notifications refused, turning on the weekly update check no longer says the same thing twice
+  in Settings, once at the top and once under the switch.
 
 ## [0.4.3] - 2026-12-14
 
