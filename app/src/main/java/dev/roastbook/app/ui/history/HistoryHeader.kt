@@ -46,8 +46,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.roastbook.app.R
@@ -205,8 +207,11 @@ private fun SortChips(sort: HistorySort, descending: Boolean, onSort: (HistorySo
                 if (s == HistorySort.RECENT) { if (descending) R.string.sort_descending else R.string.sort_ascending }
                 else { if (descending) R.string.sort_value_descending else R.string.sort_value_ascending },
             )
-            // TalkBack: one sort of several, so a radio button; the selected one names its
-            // label before its direction ("Recent, newest first", "Price, highest first").
+            // A button to a screen reader, not a radio button: pressing the selected one does something
+            // too (it turns the order round), and Android offers no press on a radio button already
+            // chosen. The direction is part of the state, so a new one is spoken when it changes.
+            val chosenState = stringResource(R.string.sort_selected, direction)
+            val reverse = stringResource(R.string.sort_reverse)
             FilterChip(
                 selected = sort == s, onClick = { onSort(s) },
                 label = { Text(labelText, style = MaterialTheme.typography.labelMedium, modifier = Modifier.clearAndSetSemantics {}) },
@@ -214,8 +219,12 @@ private fun SortChips(sort: HistorySort, descending: Boolean, onSort: (HistorySo
                     Icon(if (descending) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward, null, Modifier.size(16.dp))
                 }) else null,
                 modifier = Modifier.semantics {
-                    role = Role.RadioButton
-                    contentDescription = if (sort == s) "$labelText, $direction" else labelText
+                    role = Role.Button
+                    contentDescription = labelText
+                    if (sort == s) {
+                        stateDescription = chosenState
+                        onClick(reverse, action = null)
+                    }
                 }.focusRing(ChipRingShape, onFill = sort == s),
                 shape = RoundedCornerShape(8.dp),
                 colors = ChoiceChipDefaults.colors(),

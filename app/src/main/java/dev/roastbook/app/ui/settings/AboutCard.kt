@@ -1,6 +1,7 @@
 package dev.roastbook.app.ui.settings
 
 import dev.roastbook.app.ui.components.focusRing
+import android.content.Context
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,6 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,6 +93,8 @@ internal fun AboutCard(
     barOrder: BarFocusOrder? = null,
     // Shared with Settings' notifications row, so a Not now here shows there at once.
     notifAsk: PermissionAskState = rememberPermissionAsk(NOTIFICATION_PERMISSION),
+    // Shared with the same row, which leaves the update notice to the sentence while it waits here.
+    weeklyAsk: WeeklyAskState = rememberWeeklyAsk(notifAsk),
 ) {
     val context = LocalContext.current
     // An inline line under a row when nothing on the device can open its page or email.
@@ -105,24 +109,9 @@ internal fun AboutCard(
     // anything (Android 13+), unless Android would no longer show its question. The switch turns on
     // whatever the answer.
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> notifAsk.answered(granted) }
-    // The sentence shows first, under the row, and Android's question follows Continue: the reason
-    // is read before the system asks.
-    // Turning the switch on shows it while Android would still ask, as often as the switch is
-    // turned on. Left unanswered (the person went away from Settings), it shows again on every visit
-    // while the switch is on and Android would still ask; Not now or Continue answers it, and after
-    // Not now it waits for the switch to be turned on again. A switch carried over on from an
-    // earlier version shows it while Android has never asked.
-    var answeredHere by rememberSaveable { mutableStateOf(false) }
-    var pending by remember { mutableStateOf(PermissionAsks.pending(context, NotificationReason.UPDATE)) }
-    fun setPending(on: Boolean) { pending = on; PermissionAsks.setPending(context, NotificationReason.UPDATE, on) }
-    val askable = Build.VERSION.SDK_INT >= 33 && (notifAsk.value == PermissionAsk.FIRST_ASK || notifAsk.value == PermissionAsk.ASK_AGAIN)
-    val carriedOver = notifAsk.value == PermissionAsk.FIRST_ASK && !notifAsk.declined && !notifAsk.declined(NotificationReason.UPDATE)
-    val askWeekly = weeklyCheck && askable && !answeredHere && (pending || carriedOver)
     fun setWeekly(on: Boolean) {
         onWeeklyCheck(on)
-        setPending(on)
-        answeredHere = false
-        if (on) notifAsk.refresh()
+        weeklyAsk.switched(on)
     }
 
     RowsCard(title = stringResource(R.string.settings_about)) {
@@ -166,12 +155,11 @@ internal fun AboutCard(
             switchLabel = stringResource(R.string.update_weekly),
             barOrder = barOrder,
         )
-        if (askWeekly) {
+        if (weeklyAsk.showing(weeklyCheck)) {
             WeeklyAsk(
-                onNotNow = { answeredHere = true; setPending(false); notifAsk.decline(NotificationReason.UPDATE) },
+                onNotNow = { weeklyAsk.answered(); notifAsk.decline(NotificationReason.UPDATE) },
                 onContinue = {
-                    answeredHere = true
-                    setPending(false)
+                    weeklyAsk.answered()
                     notifAsk.markAsked()
                     notifPermission.launch(NOTIFICATION_PERMISSION)
                 },
@@ -212,6 +200,48 @@ internal fun ReplayIntroCard(onReplayIntro: () -> Unit) {
         AboutRow(Icons.Outlined.School, stringResource(R.string.settings_replay_intro), stringResource(R.string.settings_replay_intro_hint),
             AboutRowKind.IN_APP, onReplayIntro)
     }
+}
+
+/**
+ * Check weekly's sentence, shown under the row before Android's own question, so the reason is read
+ * before the system asks.
+ *
+ * Turning the switch on shows it while Android would still ask, as often as the switch is turned on.
+ * Left unanswered (the person went away from Settings), it shows again on every visit while the switch
+ * is on and Android would still ask; Not now or Continue answers it, and after Not now it waits for the
+ * switch to be turned on again. A switch carried over on from an earlier version shows it while Android
+ * has never asked.
+ */
+internal class WeeklyAskState(private val context: Context, private val ask: PermissionAskState, answeredHere: MutableState<Boolean>) {
+    private var answeredHere by answeredHere
+    private var pending by mutableStateOf(PermissionAsks.pending(context, NotificationReason.UPDATE))
+
+    /** Whether the sentence is on the page, waiting for an answer. */
+    fun showing(weeklyCheck: Boolean): Boolean {
+        val askable = Build.VERSION.SDK_INT >= 33 && (ask.value == PermissionAsk.FIRST_ASK || ask.value == PermissionAsk.ASK_AGAIN)
+        val carriedOver = ask.value == PermissionAsk.FIRST_ASK && !ask.declined && !ask.declined(NotificationReason.UPDATE)
+        return weeklyCheck && askable && !answeredHere && (pending || carriedOver)
+    }
+
+    fun switched(on: Boolean) {
+        keepPending(on)
+        answeredHere = false
+        if (on) ask.refresh()
+    }
+
+    fun answered() {
+        answeredHere = true
+        keepPending(false)
+    }
+
+    private fun keepPending(on: Boolean) { pending = on; PermissionAsks.setPending(context, NotificationReason.UPDATE, on) }
+}
+
+@Composable
+internal fun rememberWeeklyAsk(notifAsk: PermissionAskState): WeeklyAskState {
+    val context = LocalContext.current
+    val answeredHere = rememberSaveable { mutableStateOf(false) }
+    return remember(context, notifAsk) { WeeklyAskState(context, notifAsk, answeredHere) }
 }
 
 /** The sentence before Android's notification question, with Not now and Continue at its end. */

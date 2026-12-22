@@ -68,6 +68,7 @@ fun SettingsScreen(
     val ui by vm.ui.collectAsState()
     // One record of the notification ask, shared by the row at the top and About's Check weekly.
     val notifAsk = rememberPermissionAsk(NOTIFICATION_PERMISSION)
+    val weeklyAsk = rememberWeeklyAsk(notifAsk)
     // The bottom message bar: the update check's answer shows here, never in a toast or a dialog.
     var bar by remember { mutableStateOf<BarMessage?>(null) }
     val barOrder = remember { BarFocusOrder() }
@@ -107,7 +108,8 @@ fun SettingsScreen(
                     NotificationsOffRow(
                         NotificationNeeds(
                             reminders = settings.secondLookEnabled || pendingReminder,
-                            updateNotice = settings.weeklyUpdateCheck,
+                            // Said once: while About's own sentence waits for an answer, it does the asking.
+                            updateNotice = settings.weeklyUpdateCheck && !weeklyAsk.showing(settings.weeklyUpdateCheck),
                             download = downloadActive(),
                         ),
                         notifAsk,
@@ -124,7 +126,7 @@ fun SettingsScreen(
                     AboutCard(
                         version, onLicenses, update = update, weeklyCheck = settings.weeklyUpdateCheck,
                         onCheckForUpdates = { vm.checkForUpdates(version) },
-                        onWeeklyCheck = vm::setWeeklyUpdateCheck, notifAsk = notifAsk, barOrder = barOrder,
+                        onWeeklyCheck = vm::setWeeklyUpdateCheck, notifAsk = notifAsk, weeklyAsk = weeklyAsk, barOrder = barOrder,
                     )
                 }
             }

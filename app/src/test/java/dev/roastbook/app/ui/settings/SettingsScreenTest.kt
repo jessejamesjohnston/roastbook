@@ -540,6 +540,21 @@ class SettingsScreenTest {
         assertTrue("nothing was asked", launched.isEmpty())
     }
 
+    /** Refused once, so both could show: the row at the top leaves the update notice to the sentence until it is answered. */
+    @Test fun whileTheWeeklySentenceWaitsTheRowAtTheTopLeavesTheUpdateNoticeToIt() {
+        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        refuse()
+        showAsking()
+        weeklySwitch().performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(str(R.string.update_ask)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(offLine(R.string.notif_off_reminders)).assertExists()
+        text(R.string.permission_not_now).performScrollTo().performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText(offLine(R.string.notif_off_reminders, R.string.notif_off_update)).fetchSemanticsNodes().isNotEmpty()
+        }
+        text(R.string.update_ask).assertDoesNotExist()
+    }
+
     /** Android 12 has no question to ask: notifications off in Android's settings show the row with Open Settings. */
     @Test @Config(sdk = [31]) fun beforeAndroid13NotificationsTurnedOffShowTheRowWithOpenSettings() {
         for (c in listOf(context, compose.activity)) shadowOf(c.getSystemService(android.app.NotificationManager::class.java)).setNotificationsEnabled(false)
