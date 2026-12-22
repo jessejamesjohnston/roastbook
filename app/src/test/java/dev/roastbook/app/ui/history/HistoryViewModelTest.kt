@@ -173,6 +173,37 @@ class HistoryViewModelTest {
         watching.cancel()
     }
 
+    /** Only the arrival from Insights waits for its coffee: coming back to that filter later keeps the page. */
+    @Test fun returningToTheFilterFromInsightsNeverEmptiesThePageBesideTheList() {
+        runBlocking {
+            g.insertCoffee("kenya", at = 1_000) { copy(coffeeName = "Harbor Fog", originCountry = "Kenya") }
+            g.insertCoffee("peru", at = 2_000) { copy(coffeeName = "Copper Kettle", originCountry = "Peru") }
+        }
+        val vm = vm()
+        val watching = CoroutineScope(Dispatchers.Main).launch { vm.newest.collect {} }
+        fun shown() = vm.newestShown(vm.newest.value, vm.filter.value)
+        fun settled() = eventually { vm.newest.value?.filter == vm.filter.value }
+        settled()
+        pending.journalFilter.value = HistoryFilter(originCountry = "Kenya")
+        settled()
+        assertEquals("kenya", shown())
+
+        for ((away, home) in listOf({ vm.setSearch("fog") } to { vm.setSearch("") }, { vm.toggleUnrated() } to { vm.toggleUnrated() })) {
+            away()
+            settled()
+            home()
+            assertEquals("the page stays while the list catches up", "kenya", shown())
+            settled()
+        }
+        // The same when the journal was changed before the choice had been looked up.
+        pending.journalFilter.value = HistoryFilter(originCountry = "Peru")
+        vm.setSearch("kettle")
+        settled()
+        vm.setSearch("")
+        assertEquals("peru", shown())
+        watching.cancel()
+    }
+
     @Test fun clearingFiltersKeepsTheSearchText() {
         val vm = vm()
         vm.setSearch("plum")

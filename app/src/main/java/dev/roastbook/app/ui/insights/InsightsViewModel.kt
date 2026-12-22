@@ -6,8 +6,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.roastbook.app.data.db.HistoryFilter
 import dev.roastbook.app.data.repo.CoffeeRepository
 import dev.roastbook.app.reminders.PendingActions
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
@@ -18,7 +20,8 @@ class InsightsViewModel @Inject constructor(repo: CoffeeRepository, private val 
     /** Null until the first read; then [Loaded.insights] is null while nothing has been rated. */
     data class Loaded(val insights: Insights?)
 
-    val state: StateFlow<Loaded?> = repo.rated().map { Loaded(Insights.from(it)) }
+    // Off the main thread: this follows every change to the journal, not only a visit to Insights.
+    val state: StateFlow<Loaded?> = repo.rated().map { Loaded(Insights.from(it)) }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     /** Asks the journal to show only the coffees that share [value], rated or not. */

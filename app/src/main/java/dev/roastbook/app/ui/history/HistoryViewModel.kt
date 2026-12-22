@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -78,7 +79,7 @@ class HistoryViewModel @Inject constructor(
     val filter = MutableStateFlow(HistoryFilter())
     /** How many times a filter came from Insights: each one starts the list again from its top. */
     val listStarts = MutableStateFlow(0)
-    /** The last filter that came from Insights (see [newestShown]). */
+    /** A filter that came from Insights and is still being looked up (see [newestShown]); null once it has been. */
     private var chosenOnInsights: HistoryFilter? = null
     // A filter chosen on Insights. After the declarations above: a choice made before this ViewModel
     // existed (the app was restored on Insights) is taken at once, while this is still being built.
@@ -123,12 +124,13 @@ class HistoryViewModel @Inject constructor(
      */
     val newest: StateFlow<Newest?> = settledFilter
         .flatMapLatest { f -> combine(repo.newestId(f), repo.newestId()) { matching, any -> Newest(f, matching ?: any) } }
+        .onEach { if (it.filter == chosenOnInsights) chosenOnInsights = null }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     /**
      * The coffee of [newest] to show now. None for the moment a filter that came from Insights takes
      * to be looked up: the journal is only just arriving, and the coffee it had open before would
-     * flash by first. A filter changed on the journal itself keeps the page until the next is known.
+     * flash by first. A filter changed on the journal itself ([refine]) keeps the page until the next is known.
      */
     fun newestShown(newest: Newest?, filter: HistoryFilter): String? =
         newest?.id?.takeUnless { filter == chosenOnInsights && newest.filter != filter }
@@ -155,20 +157,22 @@ class HistoryViewModel @Inject constructor(
         viewModelScope.launch { repo.rate(id, d.aroma!!, d.flavor!!, d.finish!!, d.acidity, d.body, d.buyAgain, d.notes) }
     }
 
-    fun setSearch(q: String) = filter.update { it.copy(search = q) }
+    /** A change made on the journal: the page beside the list stays until the next coffee is known. */
+    private fun refine(change: (HistoryFilter) -> HistoryFilter) { chosenOnInsights = null; filter.update(change) }
+    fun setSearch(q: String) = refine { it.copy(search = q) }
     /** Tapping the selected chip again flips the direction. */
     fun tapSort(s: HistorySort) {
         if (sort.value == s) descending.value = !descending.value else { sort.value = s; descending.value = true }
     }
-    fun clearFilters() = filter.update { HistoryFilter(search = it.search) }
-    fun toggleUnrated() = filter.update { it.copy(unratedOnly = !it.unratedOnly) }
-    fun toggleBuyAgain() = filter.update { it.copy(buyAgainOnly = !it.buyAgainOnly) }
-    fun setSource(id: String?) = filter.update { it.copy(sourceId = id) }
-    fun setRoaster(v: String?) = filter.update { it.copy(roaster = v) }
-    fun setOrigin(v: String?) = filter.update { it.copy(originCountry = v) }
-    fun setProcess(v: String?) = filter.update { it.copy(process = v) }
-    fun setRoastLevel(v: String?) = filter.update { it.copy(roastLevel = v) }
-    fun setDateRange(r: DateRange) = filter.update { it.copy(dateRange = r) }
+    fun clearFilters() = refine { HistoryFilter(search = it.search) }
+    fun toggleUnrated() = refine { it.copy(unratedOnly = !it.unratedOnly) }
+    fun toggleBuyAgain() = refine { it.copy(buyAgainOnly = !it.buyAgainOnly) }
+    fun setSource(id: String?) = refine { it.copy(sourceId = id) }
+    fun setRoaster(v: String?) = refine { it.copy(roaster = v) }
+    fun setOrigin(v: String?) = refine { it.copy(originCountry = v) }
+    fun setProcess(v: String?) = refine { it.copy(process = v) }
+    fun setRoastLevel(v: String?) = refine { it.copy(roastLevel = v) }
+    fun setDateRange(r: DateRange) = refine { it.copy(dateRange = r) }
 
     /** Picker contents: what the book actually contains, live. */
     val sources: StateFlow<List<SourceEntity>> = repo.sources().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
