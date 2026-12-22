@@ -92,8 +92,10 @@ the help and privacy pages) open in your browser; the app does not fetch them. T
 ## Install
 
 On a device with Android 12 or newer, download one file from the
-[latest release](../../releases/latest): `roastbook-<version>-arm64-v8a.apk` for a phone or tablet, or
-`roastbook-<version>-x86_64.apk` for a Googlebook or Chromebook with an Intel or AMD processor. Open
+[latest release](../../releases/latest): `roastbook-<version>-arm64-v8a.apk` for a phone, a tablet, or a
+Googlebook or Chromebook with an ARM processor (Snapdragon or MediaTek); or
+`roastbook-<version>-x86_64.apk` for a Googlebook or Chromebook with an Intel or AMD one. The name of
+a laptop's processor tells you which, and if Android refuses one file, take the other. Open
 it, and allow your browser or Files app to install apps when Android asks. (They are the same app;
 each file leaves out the other's native code, which halves the download, and either installs over
 the other.) Installing from outside a store means updates come only when you install them; Android

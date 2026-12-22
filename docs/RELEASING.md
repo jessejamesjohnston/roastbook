@@ -11,7 +11,7 @@ Native code is most of the download, so each file carries only what its devices 
 
 | File | For | Native code |
 |---|---|---|
-| `roastbook-X.Y.Z-arm64-v8a.apk` | Phones, tablets and every other ARM device | `arm64-v8a` and `armeabi-v7a` |
+| `roastbook-X.Y.Z-arm64-v8a.apk` | Phones, tablets, and Googlebooks and Chromebooks with an ARM processor (Snapdragon, MediaTek) | `arm64-v8a` and `armeabi-v7a` |
 | `roastbook-X.Y.Z-x86_64.apk` | Googlebooks and Chromebooks with an Intel or AMD processor | `x86_64` |
 
 - **The names.** They carry Android's own names for the processors, because that is how updaters
@@ -190,9 +190,10 @@ is used whatever the key's alias; if yours holds several, name one with
    notes, then publish. The notes open with which file to take, since the app's update check and
    the README both lead to this page:
 
-   > **Which file?** Phones and tablets: `roastbook-X.Y.Z-arm64-v8a.apk`. A Googlebook or
-   > Chromebook with an Intel or AMD processor: `roastbook-X.Y.Z-x86_64.apk`. Either installs over
-   > the version you have.
+   > **Which file?** Phones, tablets, and a Googlebook or Chromebook with an ARM processor
+   > (Snapdragon or MediaTek): `roastbook-X.Y.Z-arm64-v8a.apk`. A Googlebook or Chromebook with an
+   > Intel or AMD processor: `roastbook-X.Y.Z-x86_64.apk`. The name of a laptop's processor tells you
+   > which, and if Android refuses one file, take the other. Either installs over the version you have.
 
    Give the certificate in both forms, the colon form above and the
    lowercase form `apksigner verify --print-certs` prints, and name
@@ -226,7 +227,8 @@ pinned one, a signed tag object made for another name, a tag moved during the bu
 signed by an unlisted key while git config points `gpg.ssh.program` at a verifier that calls
 everything good, and a branch named like the tag (refused before any build) are each
 refused with their own message and leave `dist/` unwritten. So are two builds that differ in more
-than native code, and a file holding the wrong processor types. It needs git, ssh-keygen, gpg,
+than native code, a file holding the wrong processor types, and either file failing its own
+signature check. It needs git, ssh-keygen, gpg,
 keytool, python3 and unzip, works in a temporary directory with its own HOME (your keys, keyring and git
 settings are never read), and exits non-zero if any case gives the wrong result. The Gradle gate
 does not run it; run it after any change to `scripts/release.sh`:

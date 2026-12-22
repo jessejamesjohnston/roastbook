@@ -38,7 +38,7 @@
 # configuration cache so it does not outlive this run.
 #
 # Native code is most of the download, so a release is two files, each with only what its devices run:
-#   roastbook-<version>-arm64-v8a.apk   phones, tablets and every other ARM device, 32-bit ones too
+#   roastbook-<version>-arm64-v8a.apk   phones, tablets and ARM laptops, 32-bit phones too
 #   roastbook-<version>-x86_64.apk      Googlebooks and Chromebooks with an Intel or AMD processor
 # The names carry Android's own name for the processor, which is how updaters such as Obtainium pick
 # the right file. Everything outside lib/ is the same in both, the versionCode included, so either one

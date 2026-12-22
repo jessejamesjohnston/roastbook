@@ -16,9 +16,10 @@ All notable changes to Roastbook are recorded here. The format follows
 
 ### Changed
 
-- The download is half the size. A release is now two files: `arm64-v8a` for phones and tablets, and
-  `x86_64` for Googlebooks and Chromebooks with an Intel or AMD processor. Either installs over the
-  version you have.
+- The download is half the size. A release is now two files: `arm64-v8a` for phones, tablets, and
+  Googlebooks and Chromebooks with an ARM processor (Snapdragon or MediaTek), and `x86_64` for those
+  with an Intel or AMD one. Either installs over the version you have; if Android refuses one, take
+  the other.
 - In a wide window (a tablet, a foldable, a Googlebook) the page beside the list opens on your
   newest coffee, or the newest one a filter or search leaves. It used to be empty until you picked
   one. The list is narrower and the page has more of the window.
