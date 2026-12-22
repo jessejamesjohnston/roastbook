@@ -270,8 +270,10 @@ sheet.
 vertical fold reported by Jetpack WindowManager (through material3-adaptive's
 `currentWindowAdaptiveInfo`): two panes at 840 dp and up, in a landscape
 window of at least 600 x 480 dp, or at 600 dp and up beside a vertical fold,
-where the split lands on the fold. The nav host keeps the picked coffee in
-saved state. When the window crosses the line (rotation, fold, resize), it
+where the split lands on the fold. Until a coffee is picked, the right-hand
+pane shows the newest one the list's filter keeps (`HistoryQuery.newestId`), and
+the list marks it; that coffee counts as picked only once it is edited. The nav
+host keeps the picked coffee in saved state. When the window crosses the line (rotation, fold, resize), it
 moves the open coffee between the phone's Detail route and the right-hand
 pane, so the same coffee stays on screen.
 
@@ -284,7 +286,19 @@ phone, leaving a card saves it; on a large screen the edit sits in a dialog
 with explicit Save and Discard. The edit is also kept in the activity's saved
 state, so text typed into an open card survives Android stopping the app in the
 background. If the coffee open in the right-hand pane disappears (a restore that
-replaced the journal), the pane goes back to its empty state.
+replaced the journal), the pane goes back to the newest one. A journal with no
+coffees is one pane at every size.
+
+## Insights
+
+`Insights.from` turns the rated coffees into averages by country, process,
+roaster and roast level. It is a pure function over one query, computed when the
+screen opens and again when a rating changes; nothing is stored. Spellings that
+differ only in case or in the spaces around them are one value, the rule the
+journal's filters follow too. A value needs two coffees for an
+average, and three with a clear lead over the overall average to be named the
+favorite. Choosing a value hands the journal a filter through `PendingActions`,
+the way a reminder hands it a coffee to rate.
 
 ## Appearance
 

@@ -74,6 +74,13 @@ class HistoryViewModel @Inject constructor(
     val sort = MutableStateFlow(HistorySort.RECENT)
     val descending = MutableStateFlow(true)
     val filter = MutableStateFlow(HistoryFilter())
+    // A filter chosen on Insights. After the declaration above: a choice made before this ViewModel
+    // existed (the app was restored on Insights) is taken at once, while this is still being built.
+    init {
+        viewModelScope.launch {
+            pending.journalFilter.collect { chosen -> if (chosen != null) { pending.journalFilter.value = null; filter.value = chosen } }
+        }
+    }
 
     val rows: Flow<PagingData<CoffeeRow>> = combine(sort, descending, filter.debounce(150)) { s, d, f -> Triple(s, d, f) }
         .flatMapLatest { (s, d, f) -> repo.history(s, f, d) }
@@ -83,6 +90,15 @@ class HistoryViewModel @Inject constructor(
     fun exists(id: String): Flow<Boolean> = repo.observe(id).map { it != null }.distinctUntilChanged()
 
     val count: StateFlow<Int> = repo.count().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+    /** Whether the journal has no coffees at all; null until that is known. */
+    val empty: StateFlow<Boolean?> = repo.count().map { it == 0 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    /**
+     * What a wide window shows until a coffee is chosen: the newest one in the list as it is filtered,
+     * or the newest of all while nothing matches.
+     */
+    val newestId: StateFlow<String?> = filter.debounce(150)
+        .flatMapLatest { f -> combine(repo.newestId(f), repo.newestId()) { matching, any -> matching ?: any } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
     val unrated: StateFlow<Int> = repo.unratedCount().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     /** The backup banner: absent while the book is empty, otherwise "backups are off", "no folder" or "stale for N days". */
@@ -118,6 +134,7 @@ class HistoryViewModel @Inject constructor(
     fun setRoaster(v: String?) = filter.update { it.copy(roaster = v) }
     fun setOrigin(v: String?) = filter.update { it.copy(originCountry = v) }
     fun setProcess(v: String?) = filter.update { it.copy(process = v) }
+    fun setRoastLevel(v: String?) = filter.update { it.copy(roastLevel = v) }
     fun setDateRange(r: DateRange) = filter.update { it.copy(dateRange = r) }
 
     /** Picker contents: what the book actually contains, live. */
@@ -125,6 +142,7 @@ class HistoryViewModel @Inject constructor(
     val roasters: StateFlow<List<String>> = repo.roasters().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val origins: StateFlow<List<String>> = repo.origins().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val processes: StateFlow<List<String>> = repo.processes().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val roastLevels: StateFlow<List<String>> = repo.roastLevels().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     /** The "Have you tried it yet?" answer: stores the reminder time the rate-it notification fires at. */
     fun answerTried(coffeeId: String, choice: TriedChoice) {

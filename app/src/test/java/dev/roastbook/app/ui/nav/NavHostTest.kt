@@ -15,12 +15,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
@@ -144,7 +147,11 @@ class NavHostTest {
     private fun waitForText(text: String) = waitFor { count(text) > 0 }
     private fun waitGone(text: String) = waitFor { count(text) == 0 }
 
-    private fun onHistory() = countDescribed(str(R.string.fab_add_coffee)) > 0
+    /** The add button: a floating icon on a phone, a labeled button beside a page and on an empty journal. */
+    private fun addButton() = (hasContentDescription(str(R.string.fab_add_coffee)) or hasText(str(R.string.fab_add_coffee))) and hasClickAction()
+    private fun onHistory() = compose.onAllNodes(addButton()).fetchSemanticsNodes().isNotEmpty()
+    /** How often [name] shows: once in the list, and again as the title of the page beside it. */
+    private fun waitForPageOf(name: String) = waitFor { count(name) >= 2 }
     private fun onDetailPage() = countDescribed(str(R.string.detail_back)) > 0 && count(str(R.string.settings_title)) == 0
     private fun back() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
     private fun roasterField() = compose.onNode(hasSetTextAction() and hasText(str(R.string.field_roaster)))
@@ -175,7 +182,7 @@ class NavHostTest {
         waitForText("Harbor Fog")
         compose.onNodeWithText("Harbor Fog").performClick()
         waitFor { onDetailPage() }
-        compose.onNodeWithText(str(R.string.pane_pick_title)).assertDoesNotExist()
+        assertEquals(false, onHistory())
         compose.onNodeWithContentDescription(str(R.string.detail_back)).performClick()
         waitFor { onHistory() }
     }
@@ -226,7 +233,7 @@ class NavHostTest {
     @Test fun aCoffeeAddedOnAPhoneReturnsToHistoryAndAsksWhetherItWasTried() {
         host()
         waitFor { onHistory() }
-        compose.onNodeWithContentDescription(str(R.string.fab_add_coffee)).performClick()
+        compose.onNode(addButton()).performClick()
         waitFor { countDescribed(str(R.string.add_library)) > 0 }
         compose.onNodeWithContentDescription(str(R.string.add_library)).performClick()
         waitFor { compose.onNodeWithContentDescription(str(R.string.add_done)).fetchSemanticsNode().config.contains(androidx.compose.ui.semantics.SemanticsProperties.Disabled).not() }
@@ -272,7 +279,7 @@ class NavHostTest {
         waitFor { onHistory() }
         // With nothing to undo, on History or on the capture screen, the shortcut does nothing.
         shortcuts.tryEmit(Shortcut.UNDO)
-        compose.onNodeWithContentDescription(str(R.string.fab_add_coffee)).performClick()
+        compose.onNode(addButton()).performClick()
         waitFor { countDescribed(str(R.string.add_library)) > 0 }
         compose.onNodeWithContentDescription(str(R.string.add_library)).performClick()
         waitFor { countDescribed(remove) == 1 }
@@ -291,64 +298,135 @@ class NavHostTest {
 
     // Two panes
 
-    @Test fun onALargeScreenThePaneAsksForACoffeeAndShowsTheOnePicked() {
-        insert("c1", "Harbor Fog")
+    @Test fun aLargeScreenOpensOnTheNewestCoffeeAndShowsTheOnePicked() {
+        insert("old", "Harbor Fog")
+        insert("new", "Copper Kettle") { copy(loggedAt = 2_000) }
         host(window = WIDE)
-        waitForText(str(R.string.pane_pick_title))
-        waitForText("Harbor Fog")
-        compose.onNodeWithText("Harbor Fog").performClick()
-        waitGone(str(R.string.pane_pick_title))
-        waitFor { count("Harbor Fog") >= 2 } // the list row and the page beside it
+        waitForPageOf("Copper Kettle")
+        assertEquals(1, count("Harbor Fog"))
         compose.onNodeWithContentDescription(str(R.string.detail_back)).assertDoesNotExist()
 
-        // Back clears the pane before it would leave the app.
-        back()
-        waitForText(str(R.string.pane_pick_title))
-    }
-
-    @Test fun onALargeScreenWithNoCoffeesThePaneSaysWhereTheyWillShowUp() {
-        host(window = WIDE)
-        waitForText(str(R.string.pane_empty_title))
-        compose.onNodeWithText(str(R.string.pane_pick_title)).assertDoesNotExist()
-    }
-
-    @Test fun whenTheOpenCoffeeDisappearsThePaneClosesAndItsEditIsDropped() {
-        insert("c1", "Harbor Fog")
-        host(window = WIDE)
-        waitForText("Harbor Fog")
         compose.onNodeWithText("Harbor Fog").performClick()
-        waitGone(str(R.string.pane_pick_title))
+        waitForPageOf("Harbor Fog")
+        assertEquals(1, count("Copper Kettle"))
+
+        // Back returns to the newest one before it would leave the app.
+        back()
+        waitForPageOf("Copper Kettle")
+    }
+
+    @Test fun onALargeScreenWithNoCoffeesTheWholeWindowSaysHowToStart() {
+        host(window = WIDE)
+        waitForText(str(R.string.history_empty_title))
+        val box = compose.onNodeWithText(str(R.string.history_empty_title)).fetchSemanticsNode().boundsInRoot
+        val window = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        assertEquals("centered in the window, not in half of it", window.center.x, box.center.x, 2f)
+        compose.onNode(addButton()).performClick()
+        waitFor { countDescribed(str(R.string.add_library)) > 0 }
+    }
+
+    @Test fun insightsOpensTheJournalOnTheCoffeesBehindAnAverage() {
+        insert("a", "Harbor Fog") { copy(state = CoffeeState.RATED, originCountry = "Ethiopia", overall = 5f) }
+        insert("b", "Copper Kettle") { copy(state = CoffeeState.RATED, originCountry = "Ethiopia", overall = 4f) }
+        insert("c", "Quiet Harbor") { copy(state = CoffeeState.RATED, originCountry = "Peru", overall = 3f) }
+        host()
+        waitForText("Quiet Harbor")
+        compose.onNodeWithContentDescription(str(R.string.insights_title)).performClick()
+        waitFor { countDescribed(str(R.string.insights_row_description, "Ethiopia", "4.5", "2 rated")) > 0 }
+        compose.onNodeWithContentDescription("Ethiopia", substring = true).performClick()
+        waitForText(str(R.string.filter_showing, "Ethiopia"))
+        waitGone("Quiet Harbor")
+        assertEquals(1, count("Harbor Fog"))
+        // Insights is behind the journal's back button no longer: it closed on the way here.
+        compose.onNodeWithText(str(R.string.insights_title)).assertDoesNotExist()
+    }
+
+    @Test fun aFilterFromInsightsMovesThePageBesideTheListToo() {
+        insert("k", "Copper Kettle") { copy(state = CoffeeState.RATED, originCountry = "Kenya", overall = 3f, loggedAt = 3_000) }
+        insert("e1", "Harbor Fog") { copy(state = CoffeeState.RATED, originCountry = "Ethiopia", overall = 5f, loggedAt = 2_000) }
+        insert("e2", "Quiet Harbor") { copy(state = CoffeeState.RATED, originCountry = "Ethiopia", overall = 4f) }
+        host(window = WIDE)
+        waitForPageOf("Copper Kettle")
+        compose.onNodeWithText("Quiet Harbor").performClick()
+        waitForPageOf("Quiet Harbor")
+        compose.onNodeWithContentDescription(str(R.string.insights_title)).performClick()
+        waitFor { countDescribed(str(R.string.insights_row_description, "Ethiopia", "4.5", "2 rated")) > 0 }
+        compose.onNodeWithContentDescription("Ethiopia", substring = true).performClick()
+        waitForPageOf("Harbor Fog")
+        waitGone("Copper Kettle")
+    }
+
+    @Test fun backLeavesAtOnceWhenThePickedCoffeeIsTheNewest() {
+        insert("old", "Harbor Fog")
+        insert("new", "Copper Kettle") { copy(loggedAt = 2_000) }
+        host(window = WIDE)
+        waitForPageOf("Copper Kettle")
+        compose.onAllNodesWithText("Copper Kettle")[0].performClick()
+        compose.waitForIdle()
+        assertEquals("nothing for Back to undo", false, compose.runOnUiThread { compose.activity.onBackPressedDispatcher.hasEnabledCallbacks() })
+        compose.onNodeWithText("Harbor Fog").performClick()
+        waitForPageOf("Harbor Fog")
+        assertEquals(true, compose.runOnUiThread { compose.activity.onBackPressedDispatcher.hasEnabledCallbacks() })
+    }
+
+    @Test fun whenTheOpenCoffeeDisappearsThePaneShowsTheNewestAndItsEditIsDropped() {
+        insert("c1", "Harbor Fog")
+        insert("c2", "Copper Kettle") { copy(loggedAt = 2_000) }
+        host(window = WIDE)
+        waitForPageOf("Copper Kettle")
+        compose.onNodeWithText("Harbor Fog").performClick()
+        waitForPageOf("Harbor Fog")
         editSessions().start(EditSession("c1", "facts", drafts = mapOf("roaster" to "Larkmoor")))
 
         runBlocking { dao.delete(dao.get("c1")!!) }
-        waitForText(str(R.string.pane_empty_title))
+        waitForPageOf("Copper Kettle")
         assertNull(editSessions().session.value)
     }
 
     @Test fun anEditOnAnotherCoffeeSurvivesTheOpenOneDisappearing() {
         insert("c1", "Harbor Fog")
         insert("c2", "Copper Kettle")
+        insert("c3", "Quiet Harbor") { copy(loggedAt = 2_000) }
         host(window = WIDE)
-        waitForText("Harbor Fog")
+        waitForPageOf("Quiet Harbor")
         compose.onNodeWithText("Harbor Fog").performClick()
-        waitGone(str(R.string.pane_pick_title))
+        waitForPageOf("Harbor Fog")
         val other = EditSession("c2", "facts", drafts = mapOf("roaster" to "Larkmoor"))
         editSessions().start(other)
 
         runBlocking { dao.delete(dao.get("c1")!!) }
-        waitForText(str(R.string.pane_pick_title))
+        waitForPageOf("Quiet Harbor")
         assertEquals(other, editSessions().session.value)
+    }
+
+    @Test fun editingTheCoffeeThatOpenedByItselfPicksItSoTheEditTravels() {
+        insert("c1", "Harbor Fog")
+        host(window = WIDE)
+        waitForPageOf("Harbor Fog")
+        compose.onNodeWithContentDescription(str(R.string.detail_edit_section, str(R.string.detail_facts))).performClick()
+        waitFor { count(str(R.string.detail_save)) > 0 }
+        roasterField().performTextReplacement("Larkmoor")
+
+        // A coffee logged since doesn't take the page away from the edit.
+        insert("c2", "Copper Kettle") { copy(loggedAt = 2_000) }
+        waitForText("Copper Kettle")
+        assertEquals("Larkmoor", editSessions().forCoffee("c1")?.drafts?.get("roaster"))
+
+        size = PHONE
+        waitFor { onDetailPage() }
+        assertEquals("Larkmoor", editSessions().forCoffee("c1")?.drafts?.get("roaster"))
     }
 
     @Test fun addDetailsFromTheSheetOpensTheCoffeeBesideTheList() {
         insert("c1", "Harbor Fog")
+        insert("c2", "Copper Kettle") { copy(state = CoffeeState.RATED, overall = 4f, loggedAt = 2_000) }
         host(window = WIDE)
-        waitForText(str(R.string.pane_pick_title))
+        waitForPageOf("Copper Kettle")
         waitForText(str(R.string.row_unrated_cta))
         compose.onNodeWithText(str(R.string.row_unrated_cta)).performClick()
         waitForText(str(R.string.rate_more))
         compose.onNodeWithText(str(R.string.rate_more)).performClick()
-        waitGone(str(R.string.pane_pick_title))
+        waitForPageOf("Harbor Fog")
         compose.onNodeWithContentDescription(str(R.string.detail_back)).assertDoesNotExist()
     }
 
@@ -377,21 +455,21 @@ class NavHostTest {
         waitForText(str(R.string.settings_title))
         compose.onNodeWithContentDescription(str(R.string.detail_back)).performClick()
         waitFor { onHistory() }
-        compose.onNodeWithContentDescription(str(R.string.fab_add_coffee)).performClick()
+        compose.onNode(addButton()).performClick()
         waitFor { countDescribed(str(R.string.add_library)) > 0 }
     }
 
     @Test fun aCoffeeAddedOnALargeScreenOpensBesideTheList() {
         host(window = WIDE)
-        waitForText(str(R.string.pane_empty_title))
-        compose.onNodeWithContentDescription(str(R.string.fab_add_coffee)).performClick()
+        waitForText(str(R.string.history_empty_title))
+        compose.onNode(addButton()).performClick()
         waitFor { countDescribed(str(R.string.add_library)) > 0 }
         compose.onNodeWithContentDescription(str(R.string.add_library)).performClick()
         waitFor { compose.onNodeWithContentDescription(str(R.string.add_done)).fetchSemanticsNode().config.contains(androidx.compose.ui.semantics.SemanticsProperties.Disabled).not() }
         compose.onNodeWithContentDescription(str(R.string.add_done)).performClick()
         waitForText(str(R.string.sheet_tried_title))
-        waitGone(str(R.string.pane_empty_title))
-        compose.onNodeWithText(str(R.string.pane_pick_title)).assertDoesNotExist()
+        waitGone(str(R.string.history_empty_title))
+        compose.onNodeWithContentDescription(str(R.string.detail_more)).assertExists() // its page, beside the list
     }
 
     // The window changing between one and two panes
@@ -404,7 +482,7 @@ class NavHostTest {
         waitFor { onDetailPage() }
 
         size = WIDE
-        waitFor { onHistory() && count(str(R.string.pane_pick_title)) == 0 }
+        waitFor { onHistory() }
         waitFor { count("Harbor Fog") >= 2 }
         compose.onNodeWithContentDescription(str(R.string.detail_back)).assertDoesNotExist()
 
@@ -412,9 +490,12 @@ class NavHostTest {
         waitFor { onDetailPage() }
         compose.onNodeWithContentDescription(str(R.string.detail_back)).performClick()
         waitFor { onHistory() }
-        // Back on the list, nothing is left selected: widening again shows the tip.
+        // Back on the list, nothing is left picked: narrowing again stays on the list.
         size = WIDE
-        waitForText(str(R.string.pane_pick_title))
+        waitForPageOf("Harbor Fog")
+        size = PHONE
+        waitFor { count("Harbor Fog") == 1 }
+        assertEquals(true, onHistory())
     }
 
     @Test fun anOpenEditMovesWithTheCoffeeBetweenLayoutsWithoutBeingSavedOnTheWay() {
@@ -447,9 +528,9 @@ class NavHostTest {
         host()
         waitForText("Harbor Fog")
         size = WIDE
-        waitForText(str(R.string.pane_pick_title))
+        waitForPageOf("Harbor Fog")
         size = PHONE
-        waitGone(str(R.string.pane_pick_title))
+        waitFor { count("Harbor Fog") == 1 }
         assertEquals(true, onHistory())
         compose.onNodeWithContentDescription(str(R.string.detail_back)).assertDoesNotExist()
     }

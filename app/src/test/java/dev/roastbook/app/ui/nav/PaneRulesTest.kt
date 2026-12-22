@@ -13,10 +13,17 @@ class PaneRulesTest {
 
     @Test fun expandedWidthIsTwoPanesEvenWhenShort() = assertTrue(PaneRules.split(915.dp, 412.dp, null, null).twoPane)
 
-    @Test fun tabletLandscapeSplitsInHalf() {
+    @Test fun theListTakesHalfOfANarrowWindowThenTwoFifthsWithinAPhonesReach() {
+        assertEquals(350.dp, PaneRules.listWidth(700.dp))
+        assertEquals(360.dp, PaneRules.listWidth(840.dp))
+        assertEquals(416.dp, PaneRules.listWidth(1040.dp))
+        assertEquals(480.dp, PaneRules.listWidth(1920.dp))
+    }
+
+    @Test fun tabletLandscapeGivesTheListAPhonesWidth() {
         val s = PaneRules.split(1280.dp, 800.dp, null, null)
         assertTrue(s.twoPane)
-        assertEquals(640.dp, s.listWidth)
+        assertEquals(480.dp, s.listWidth)
         assertEquals(0.dp, s.gap)
     }
 

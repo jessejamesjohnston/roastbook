@@ -105,6 +105,17 @@ interface CoffeeDao {
     )
     fun origins(): Flow<List<String>>
 
+    @Query("SELECT DISTINCT roast_level FROM coffee WHERE roast_level IS NOT NULL AND roast_level != '' ORDER BY roast_level COLLATE NOCASE")
+    fun roastLevels(): Flow<List<String>>
+
+    /** Every coffee with a score, for Insights' averages. */
+    @Query("SELECT roaster, origin_country, process, roast_level, overall, buy_again FROM coffee WHERE overall IS NOT NULL")
+    fun rated(): Flow<List<RatedCoffee>>
+
+    /** The id [HistoryQuery.newestId] selects, as the journal changes. */
+    @RawQuery(observedEntities = [CoffeeEntity::class])
+    fun newestId(query: SupportSQLiteQuery): Flow<String?>
+
     @Query("SELECT DISTINCT process FROM coffee WHERE process IS NOT NULL AND process != '' ORDER BY process COLLATE NOCASE")
     fun processes(): Flow<List<String>>
 

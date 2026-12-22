@@ -111,8 +111,8 @@
     <string name="settings_backup_done">Backed up %1$s (%2$s)</string>
     <string name="settings_backup_failed">Couldn\'t back up. %1$s</string>
     <string name="settings_restore">Restore from a backup</string>
-    <string name="settings_restore_title">Replace everything on this device?</string>
-    <string name="settings_restore_body">This backup is from %1$s and has %2$s with %3$s. It replaces every coffee and photo in Roastbook now.</string>
+    <string name="settings_restore_title">Replace everything in Roastbook?</string>
+    <string name="settings_restore_body">This backup is from %1$s and has %2$s with %3$s. It replaces every coffee and photo in the app now. Nothing else on this device changes.</string>
     <string name="settings_restore_yes">Replace and restore</string>
     <string name="settings_restoring">Restoring…</string>
     <string name="settings_restore_done">Restored %1$s</string>
@@ -205,6 +205,25 @@
     <string name="settings_daily_backup_hint">Backs up once a day in the background</string>
     <string name="settings_daily_backup_needs_folder">Choose a folder to turn this on</string>
     <string name="banner_back_up">Back up</string>
+
+    <!-- Insights: average scores by country, process, roaster and roast level -->
+    <string name="insights_title">Insights</string>
+    <string name="insights_none_title">Your averages will show up here</string>
+    <string name="insights_none_body">Rate a coffee you\'ve tried. Once two share a country, process, roaster, or roast, you\'ll see how they compare.</string>
+    <string name="insights_no_favorite_title">No clear favorite yet</string>
+    <string name="insights_no_favorite_body">You\'ve rated %1$s, %2$s on average. Keep rating and a favorite will stand out.</string>
+    <string name="insights_favorite_origin">You like coffee from %1$s best</string>
+    <string name="insights_favorite_process">You like %1$s coffees best</string>
+    <string name="insights_favorite_roaster">You like coffee from %1$s best</string>
+    <string name="insights_favorite_roast">You like %1$s roasts best</string>
+    <string name="insights_favorite_body">%1$s on average across %2$s. Everything you\'ve rated averages %3$s.</string>
+    <!-- A share of the coffees, not a count of things: the same words for every number. -->
+    <string name="insights_buy_again" tools:ignore="PluralsCandidate">You\'d buy %1$d of %2$d again</string>
+    <string name="insights_rated_once">Rated once: %1$s</string>
+    <!-- How many coffees an average is made of; the same words for every number. -->
+    <string name="insights_rated" tools:ignore="PluralsCandidate">%1$d rated</string>
+    <string name="insights_row_description">%1$s, %2$s out of 5 on average, %3$s</string>
+    <string name="insights_show_coffees">show in the journal</string>
 
     <!-- Add -->
     <string name="add_title">New coffee</string>
@@ -382,10 +401,6 @@
     <string name="edit_keep_editing">Keep editing</string>
     <string name="edit_rating_incomplete">Rate aroma, flavor, and finish to save</string>
     <string name="edit_rating_incomplete_short">Rate all three to save</string>
-    <string name="pane_pick_title">Pick a coffee</string>
-    <string name="pane_pick_body">Tap any coffee in your list and its page opens here</string>
-    <string name="pane_empty_title">Your coffees will show up here</string>
-    <string name="pane_empty_body">Add your first bag with the + button. Once it\'s in your list, tap it to see its page here.</string>
     <string name="row_rating_description">rated %1$s out of 5</string>
     <string name="shortcut_new_coffee">Add a coffee</string>
     <string name="shortcut_settings">Settings</string>

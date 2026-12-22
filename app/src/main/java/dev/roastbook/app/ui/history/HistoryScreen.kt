@@ -45,9 +45,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -69,6 +67,17 @@ import dev.roastbook.app.ui.components.PermissionAskState
 import dev.roastbook.app.ui.components.rememberPermissionAsk
 import dev.roastbook.app.ui.components.themedTint
 import dev.roastbook.app.ui.rating.RatingSheet
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.filled.LocalCafe
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.draw.clip
 
 /** Hilt access to the singleton [PhotoStore] from outside injection; see [rememberPhotoStore]. */
 @EntryPoint
@@ -84,8 +93,8 @@ fun rememberPhotoStore(): PhotoStore {
 
 /**
  * The journal: header, the coffee list, and the sheets the list opens (filters, rating, and "how
- * did you try it" after a coffee is logged). [selectedId] marks the coffee open beside the list on
- * a large screen.
+ * did you try it" after a coffee is logged). [selectedId] marks the coffee open beside the list on a
+ * wide window; [pinnedAdd] gives the add button a row of its own there.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -94,6 +103,8 @@ fun HistoryScreen(
     onOpen: (String) -> Unit,
     onOpenRatingEditor: (String) -> Unit,
     onSettings: () -> Unit,
+    onInsights: () -> Unit = {},
+    pinnedAdd: Boolean = false,
     selectedId: String? = null,
     vm: HistoryViewModel = hiltViewModel(),
 ) {
@@ -105,6 +116,8 @@ fun HistoryScreen(
     val roasters by vm.roasters.collectAsState()
     val origins by vm.origins.collectAsState()
     val processes by vm.processes.collectAsState()
+    val roastLevels by vm.roastLevels.collectAsState()
+    val empty = vm.empty.collectAsState().value == true
     val sort by vm.sort.collectAsState()
     val descending by vm.descending.collectAsState()
     val filter by vm.filter.collectAsState()
@@ -125,17 +138,21 @@ fun HistoryScreen(
 
     // Reading order starts at the top bar. With a keyboard attached, Android gives the window its
     // default focus by searching downward from the top left, which on a wide window lands on the
-    // search field and leaves Filters and Settings until after the add button. Focus that arrives
-    // that way, or by Tab from outside the list, goes to Filters instead. With the list scrolled
-    // past the top bar, Filters is not composed, the request finds nothing, and the default applies.
-    val filtersFocus = remember { FocusRequester() }
+    // search field and leaves the top bar's buttons until after the add button. Focus that arrives
+    // that way, or by Tab from outside the list, goes to the first of those buttons instead. With the
+    // list scrolled past the top bar, it is not composed, the request finds nothing, and the default applies.
+    val topFocus = remember { FocusRequester() }
     Scaffold(
         modifier = Modifier.focusProperties {
-            onEnter = { if (requestedFocusDirection == FocusDirection.Down || requestedFocusDirection == FocusDirection.Next) filtersFocus.requestFocus() }
+            onEnter = { if (requestedFocusDirection == FocusDirection.Down || requestedFocusDirection == FocusDirection.Next) topFocus.requestFocus() }
         }.focusGroup(),
         containerColor = MaterialTheme.colorScheme.surface,
+        // A floating button would sit on a coffee's score. A wide window has the height to spare for a
+        // row that covers nothing; a phone keeps the button in its corner, and the list scrolls clear of it.
+        bottomBar = { if (pinnedAdd && !empty) AddBar(onAdd) },
         floatingActionButton = {
-            FloatingActionButton(
+            // An empty journal has its button in the middle of the page (EmptyJournal).
+            if (!pinnedAdd && !empty) FloatingActionButton(
                 modifier = Modifier.focusRing(FloatingActionButtonDefaults.shape, onFill = true),
                 onClick = onAdd,
                 containerColor = MaterialTheme.colorScheme.primary,
@@ -143,47 +160,42 @@ fun HistoryScreen(
             ) { Icon(Icons.Default.Add, contentDescription = stringResource(R.string.fab_add_coffee)) }
         },
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            item {
-                HistoryHeader(
-                    filter = filter, sources = sources, count = count, unrated = unrated, backupNudge = backupNudge,
-                    sort = sort, descending = descending, filtersFocus = filtersFocus,
-                    onClearFilters = vm::clearFilters, onOpenFilters = { filterSheet = true }, onSettings = onSettings,
-                    onSearch = vm::setSearch, onSort = vm::tapSort,
-                )
-            }
-            if (rows.itemCount == 0 && count > 0 && rows.loadState.refresh is LoadState.NotLoading) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+            val room = maxHeight
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                // Under the floating button, room for the last coffee to scroll clear of it.
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = if (pinnedAdd || empty) 16.dp else 96.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 item {
-                    Text(stringResource(R.string.history_no_matches), style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth().padding(top = 40.dp),
-                        textAlign = TextAlign.Center)
+                    HistoryHeader(
+                        filter = filter, sources = sources, count = count, unrated = unrated, backupNudge = backupNudge,
+                        sort = sort, descending = descending, topFocus = topFocus, showTools = !empty,
+                        onClearFilters = vm::clearFilters, onOpenFilters = { filterSheet = true }, onSettings = onSettings,
+                        onInsights = onInsights, onSearch = vm::setSearch, onSort = vm::tapSort,
+                    )
                 }
-            }
-            if (rows.itemCount == 0 && count == 0) {
-                item {
-                    Column(Modifier.fillMaxWidth().padding(top = 64.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(stringResource(R.string.history_empty_title), style = MaterialTheme.typography.titleLarge)
-                        Spacer(Modifier.height(6.dp))
-                        Text(stringResource(R.string.history_empty_subtitle), style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (rows.itemCount == 0 && count > 0 && rows.loadState.refresh is LoadState.NotLoading) {
+                    item {
+                        Text(stringResource(R.string.history_no_matches), style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth().padding(top = 40.dp),
+                            textAlign = TextAlign.Center)
                     }
                 }
-            }
-            items(count = rows.itemCount, key = rows.itemKey { it.id }) { index ->
-                val row = rows[index] ?: return@items
-                CoffeeRowCard(
-                    row, photoStore, onClick = { onOpen(row.id) }, onRate = { vm.openRating(row.id) }, selected = row.id == selectedId,
-                )
+                if (rows.itemCount == 0 && empty) item { EmptyJournal(onAdd, Modifier.heightIn(min = room * 0.8f)) }
+                items(count = rows.itemCount, key = rows.itemKey { it.id }) { index ->
+                    val row = rows[index] ?: return@items
+                    CoffeeRowCard(
+                        row, photoStore, onClick = { onOpen(row.id) }, onRate = { vm.openRating(row.id) }, selected = row.id == selectedId,
+                    )
+                }
             }
         }
     }
 
     if (filterSheet) {
-        FilterSheet(filter, sources, roasters, origins, processes, vm, onDismiss = { filterSheet = false })
+        FilterSheet(filter, sources, roasters, origins, processes, roastLevels, vm, onDismiss = { filterSheet = false })
     }
 
     ratingTarget?.let { target ->
@@ -218,6 +230,47 @@ fun HistoryScreen(
             },
             onNotNow = { explainNotifications = false; notifAsk.decline(NotificationReason.REMINDER) },
         )
+    }
+}
+
+/**
+ * The journal before its first coffee: what will be here, how it starts, and the button to start. As
+ * tall as it needs to be: in a short window it scrolls rather than squeezing its only button.
+ */
+@Composable
+private fun EmptyJournal(onAdd: () -> Unit, modifier: Modifier) {
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Box(
+            Modifier.size(96.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Default.LocalCafe, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(44.dp))
+        }
+        Spacer(Modifier.height(24.dp))
+        Text(stringResource(R.string.history_empty_title), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(8.dp))
+        Text(stringResource(R.string.history_empty_subtitle), style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(24.dp))
+        AddButton(onAdd)
+    }
+}
+
+/** The pinned row under the list of a wide window. The button keeps a hand's width in a very wide list. */
+@Composable
+private fun AddBar(onAdd: () -> Unit) {
+    Column(Modifier.navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        AddButton(onAdd, Modifier.padding(horizontal = 16.dp, vertical = 12.dp).widthIn(max = 480.dp).fillMaxWidth())
+    }
+}
+
+@Composable
+private fun AddButton(onAdd: () -> Unit, modifier: Modifier = Modifier) {
+    Button(onClick = onAdd, modifier = modifier.heightIn(min = 48.dp).focusRing(CircleShape, onFill = true)) {
+        Icon(Icons.Default.Add, null, Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.fab_add_coffee), style = MaterialTheme.typography.labelLarge)
     }
 }
 

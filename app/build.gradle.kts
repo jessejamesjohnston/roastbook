@@ -190,6 +190,9 @@ tasks.configureEach {
     if (name == "lintAnalyzeDebugUnitTest") mustRunAfter("kspDebugUnitTestKotlin")
 }
 
+// Reference pictures of every screen: compared by the unit tests, redrawn by recordPictures.
+apply(from = rootProject.file("gradle/pictures.gradle.kts"))
+
 // Robolectric loads app classes through its own sandbox classloader; without this JaCoCo's agent
 // skips them and every Robolectric-tested class reports 0%. AGP attaches the extension late, hence
 // afterEvaluate.

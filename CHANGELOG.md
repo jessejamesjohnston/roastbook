@@ -4,6 +4,33 @@ All notable changes to Roastbook are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the app's
 `versionName`. Versions 0.2.0 to 0.3.5 were private test builds and were not published.
 
+## [Unreleased]
+
+### Added
+
+- Insights, from the new button at the top of the journal: your average score by country, process,
+  roaster and roast level, with your clearest favorite in one sentence. A value needs two coffees
+  to get an average and three to be called a favorite. Tap an average to see those coffees in
+  the journal.
+- The journal can be filtered by roast level.
+
+### Changed
+
+- In a wide window (a tablet, a foldable, a Googlebook) the page beside the list opens on your
+  newest coffee, or the newest one a filter or search leaves. It used to be empty until you picked
+  one. The list is narrower and the page has more of the window.
+- In a wide window Add a coffee is a button in its own row under the list. The round button used to
+  cover a coffee's score.
+- A journal with no coffees shows only how to start. Search, filters and the sort chips appear with
+  the first coffee.
+- Restoring a backup asks "Replace everything in Roastbook?" and says that nothing else on the
+  device changes. It used to say "on this device".
+
+### Fixed
+
+- At a large text size, Settings broke the backup folder's name letter by letter beside its button.
+  The button now goes under the name.
+
 ## [0.4.3] - 2026-12-14
 
 ### Added

@@ -168,6 +168,16 @@ data class SourceEntity(
     @ColumnInfo(name = "created_at") val createdAt: Long,
 )
 
+/** What Insights reads of a rated coffee. */
+data class RatedCoffee(
+    val roaster: String?,
+    @ColumnInfo(name = "origin_country") val originCountry: String?,
+    val process: String?,
+    @ColumnInfo(name = "roast_level") val roastLevel: String?,
+    val overall: Float,
+    @ColumnInfo(name = "buy_again") val buyAgain: Boolean,
+)
+
 /** Light projection for History rows. */
 data class CoffeeRow(
     val id: String,

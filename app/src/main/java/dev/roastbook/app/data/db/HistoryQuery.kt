@@ -32,11 +32,12 @@ data class HistoryFilter(
     val roaster: String? = null,
     val originCountry: String? = null,
     val process: String? = null,
+    val roastLevel: String? = null,
     val dateRange: DateRange = DateRange.ANY,
 ) {
     /** Anything beyond the search text narrows the list. */
     val isActive: Boolean get() = unratedOnly || buyAgainOnly || sourceId != null || roaster != null ||
-        originCountry != null || process != null || dateRange != DateRange.ANY
+        originCountry != null || process != null || roastLevel != null || dateRange != DateRange.ANY
 }
 
 /** Builds the History query; the column list mirrors [CoffeeRow]. */
@@ -62,13 +63,14 @@ object HistoryQuery {
     /** The user's text is literal: `%`, `_` and the escape character itself are escaped for LIKE. */
     fun escapeLike(term: String): String = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
-    fun build(sort: HistorySort, filter: HistoryFilter, descending: Boolean = sort.desc, now: Long = System.currentTimeMillis()): SimpleSQLiteQuery {
-        val args = mutableListOf<Any>()
+    /** The clauses every one of which a coffee must meet, adding their values to [args] in order. */
+    private fun clauses(filter: HistoryFilter, now: Long, args: MutableList<Any>): List<String> {
         val where = mutableListOf<String>()
         filter.sourceId?.let { where += "c.source_id = ?"; args += it }
-        filter.roaster?.let { where += "c.roaster = ? COLLATE NOCASE"; args += it }
-        filter.originCountry?.let { where += "c.origin_country = ? COLLATE NOCASE"; args += it }
-        filter.process?.let { where += "c.process = ? COLLATE NOCASE"; args += it }
+        filter.roaster?.let { where += same("roaster"); args += it }
+        filter.originCountry?.let { where += same("origin_country"); args += it }
+        filter.process?.let { where += same("process"); args += it }
+        filter.roastLevel?.let { where += same("roast_level"); args += it }
         dateFloor(filter.dateRange, now)?.let { where += "c.logged_at >= ?"; args += it }
         if (filter.search.isNotBlank()) {
             val like = "%" + escapeLike(filter.search.trim()) + "%"
@@ -77,7 +79,27 @@ object HistoryQuery {
         }
         if (filter.unratedOnly) where += "c.state = 'LOGGED'"
         if (filter.buyAgainOnly) where += "c.buy_again = 1"
-        val whereSql = if (where.isEmpty()) "" else "WHERE " + where.joinToString(" AND ")
+        return where
+    }
+
+    /** Equal but for case and the spaces around it, the rule Insights groups by. */
+    private fun same(column: String) = "TRIM(c.$column) = TRIM(?) COLLATE NOCASE"
+
+    private fun List<String>.sql() = if (isEmpty()) "" else "WHERE " + joinToString(" AND ")
+
+    /**
+     * The coffee logged last among those [filter] keeps, which a wide window opens beside the list. A
+     * bag still being imported has no page yet.
+     */
+    fun newestId(filter: HistoryFilter, now: Long = System.currentTimeMillis()): SimpleSQLiteQuery {
+        val args = mutableListOf<Any>()
+        val whereSql = (clauses(filter, now, args) + "c.state != 'DRAFT'").sql()
+        return SimpleSQLiteQuery("SELECT c.id FROM coffee c $whereSql ORDER BY c.logged_at DESC, c.created_at DESC LIMIT 1", args.toTypedArray())
+    }
+
+    fun build(sort: HistorySort, filter: HistoryFilter, descending: Boolean = sort.desc, now: Long = System.currentTimeMillis()): SimpleSQLiteQuery {
+        val args = mutableListOf<Any>()
+        val whereSql = clauses(filter, now, args).sql()
         // Extracting rows always float to the top; nulls sort last for rating sorts.
         val order = "ORDER BY (c.state = 'EXTRACTING') DESC, c.${sort.column} IS NULL, " +
             "c.${sort.column} ${if (descending) "DESC" else "ASC"}, c.logged_at ${if (descending) "DESC" else "ASC"}"

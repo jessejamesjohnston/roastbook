@@ -2,6 +2,7 @@ package dev.roastbook.app.data.repo
 
 import android.graphics.Bitmap
 import androidx.paging.testing.asSnapshot
+import dev.roastbook.app.data.db.RatedCoffee
 import dev.roastbook.app.data.db.CoffeePhotoEntity
 import dev.roastbook.app.data.db.CoffeeState
 import dev.roastbook.app.data.db.HistoryFilter
@@ -56,6 +57,20 @@ class CoffeeRepositoryQueriesTest {
         assertEquals(2, old.photoCount)
         assertEquals(0x112233, old.tintLight)
         assertEquals(0, rows.first().photoCount)
+    }
+
+    @Test fun insightsReadsOnlyRatedCoffeesAndTheNewestIsTheLastOneLogged() = runBlocking {
+        assertNull(repo.newestId().first())
+        g.insertCoffee("rated", CoffeeState.RATED, at = 1_000) {
+            copy(roaster = "Larkmoor", originCountry = "Ethiopia", process = "Natural", roastLevel = "Light", overall = 4.5f, buyAgain = true)
+        }
+        g.insertCoffee("logged", CoffeeState.LOGGED, at = 2_000) { copy(roastLevel = "Dark") }
+        g.insertCoffee("importing", CoffeeState.DRAFT, at = 3_000)
+        assertEquals(listOf(RatedCoffee("Larkmoor", "Ethiopia", "Natural", "Light", 4.5f, true)), repo.rated().first())
+        assertEquals(listOf("Dark", "Light"), repo.roastLevels().first())
+        assertEquals("a bag still being imported has no page yet", "logged", repo.newestId().first())
+        assertEquals("the newest of the ones shown", "rated", repo.newestId(HistoryFilter(originCountry = "ethiopia")).first())
+        assertNull(repo.newestId(HistoryFilter(search = "nothing like it")).first())
     }
 
     @Test fun countsAndPickerListsComeFromTheLibrary() = runBlocking {

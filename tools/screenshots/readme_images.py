@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Rebuild the README images in docs/images/ from the screenshots in tools/screenshots/input/.
+"""Rebuild the README images in docs/images/ from the app's reference pictures.
 
     uv run --no-project --with pillow python tools/screenshots/readme_images.py [name.png ...]
 
-Inputs: full-size emulator screenshots of the demo journal (see tools/screenshots/README.md):
-phone shots at 1080 x 1920 and the 10-inch tablet journal at 2560 x 1440. Outputs keep the names
-and sizes the README uses:
+Inputs: the pictures the unit tests keep in app/src/test/pictures/readme, phones at 1080 x 2160
+and a tablet at 2560 x 1440, so the README always shows the current app over the demo journal.
+Outputs:
 
-  phone-journal.png, phone-detail.png, phone-search.png  phone shots at 540 x 960
-  tablet.png      the 10-inch journal at 1600 x 900
-  hero.png        1760 x 1000: journal, detail and search on the site's cream
+  phone-journal.png, phone-detail.png, phone-search.png, phone-insights.png  540 x 1080
+  tablet.png      the tablet's journal at 1600 x 900
+  hero.png        1760 x 1000: journal, coffee and insights on the site's cream
                   with the sunrise in the top-right corner, rounded, soft shadow
 
 icon.png is not made here (icon_gen.py makes the icon layers).
@@ -23,13 +23,14 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
 
 HERE = Path(__file__).resolve().parent
-INPUT = HERE / "input"
-OUT = HERE.parent.parent / "docs" / "images"
+ROOT = HERE.parent.parent
+INPUT = ROOT / "app" / "src" / "test" / "pictures" / "readme"
+OUT = ROOT / "docs" / "images"
 
 # Hero layout: three phone shots on cream, with a soft shadow.
 HERO_SIZE = (1760, 1000)
 CREAM, SUN = (255, 247, 236), (251, 215, 153)
-SLOTS = [(80, 72, 560, 926), (620, 72, 1100, 926), (1160, 72, 1640, 926)]
+SLOTS = [(106, 72, 533, 926), (646, 72, 1073, 926), (1186, 72, 1613, 926)]
 RADIUS = 24
 SHADOW_RGB, SHADOW_OFFSET, SHADOW_BLUR, SHADOW_ALPHA = (70, 45, 20), 20, 18, 90
 
@@ -81,19 +82,20 @@ def place(canvas: Image.Image, shot: Image.Image, box: tuple[int, int, int, int]
 
 
 def main() -> int:
-    journal = rgb(INPUT / "phone-journal.png")
-    detail = rgb(INPUT / "phone-detail.png")
-    search = rgb(INPUT / "phone-search.png")
-    tablet = rgb(INPUT / "tablet-journal.png")
+    journal, detail, search, insights = (
+        rgb(INPUT / f"readme-{name}-readme-phone-light.png") for name in ("journal", "coffee", "search", "insights")
+    )
+    tablet = rgb(INPUT / "readme-journal-wide-readme-tablet-light.png")
 
     outputs = {
-        "phone-journal.png": fit(journal, (540, 960)),
-        "phone-detail.png": fit(detail, (540, 960)),
-        "phone-search.png": fit(search, (540, 960)),
+        "phone-journal.png": fit(journal, (540, 1080)),
+        "phone-detail.png": fit(detail, (540, 1080)),
+        "phone-search.png": fit(search, (540, 1080)),
+        "phone-insights.png": fit(insights, (540, 1080)),
         "tablet.png": fit(tablet, (1600, 900)),
     }
     hero = sunrise(HERO_SIZE)
-    for shot, box in zip((journal, detail, search), SLOTS):
+    for shot, box in zip((journal, detail, insights), SLOTS):
         place(hero, shot, box)
     outputs["hero.png"] = hero
 

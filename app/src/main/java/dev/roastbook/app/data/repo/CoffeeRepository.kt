@@ -17,6 +17,7 @@ import dev.roastbook.app.data.db.HistoryFilter
 import dev.roastbook.app.data.db.HistoryQuery
 import dev.roastbook.app.data.db.HistorySort
 import dev.roastbook.app.data.db.PhotoRole
+import dev.roastbook.app.data.db.RatedCoffee
 import dev.roastbook.app.data.db.SourceEntity
 import dev.roastbook.app.data.photo.PhotoStore
 import dev.roastbook.app.data.prefs.UserPrefs
@@ -78,6 +79,9 @@ class CoffeeRepository @Inject constructor(
     fun roasters(): Flow<List<String>> = dao.roasters()
     fun origins(): Flow<List<String>> = dao.origins()
     fun processes(): Flow<List<String>> = dao.processes()
+    fun roastLevels(): Flow<List<String>> = dao.roastLevels()
+    fun rated(): Flow<List<RatedCoffee>> = dao.rated()
+    fun newestId(filter: HistoryFilter = HistoryFilter()): Flow<String?> = dao.newestId(HistoryQuery.newestId(filter))
     fun extractingIds(): Flow<List<String>> = dao.extractingIds()
     suspend fun hasPendingReads(): Boolean = dao.extractingIdsNow().isNotEmpty()
 

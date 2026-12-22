@@ -14,6 +14,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.roastbook.app.MainActivity
 import dev.roastbook.app.R
+import dev.roastbook.app.data.db.HistoryFilter
 import dev.roastbook.app.data.db.CoffeeDao
 import dev.roastbook.app.ui.rating.RatingHandoff
 import javax.inject.Inject
@@ -43,6 +44,8 @@ class PendingActions @Inject constructor() {
     val rateCoffee = MutableStateFlow<String?>(null)
     val showRatingSheet = MutableStateFlow<String?>(null)
     val ratingDraft = MutableStateFlow<RatingHandoff?>(null)
+    /** Chosen on Insights: the journal takes it as its filter. */
+    val journalFilter = MutableStateFlow<HistoryFilter?>(null)
 }
 
 /**

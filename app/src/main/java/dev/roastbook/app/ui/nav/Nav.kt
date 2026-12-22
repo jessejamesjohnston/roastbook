@@ -26,6 +26,7 @@ import dev.roastbook.app.ui.settings.SettingsScreen
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.serialization.Serializable
+import dev.roastbook.app.ui.insights.InsightsScreen
 
 /**
  * Type-safe navigation routes, one per screen. [History] can carry a just-added coffee whose "Have
@@ -35,6 +36,7 @@ import kotlinx.serialization.Serializable
 @Serializable object Add
 @Serializable data class Detail(val id: String, val editRating: Boolean = false)
 @Serializable object Settings
+@Serializable object Insights
 @Serializable object Onboarding
 /** The intro again, from Settings; it returns to Settings when it ends. */
 @Serializable object IntroReplay
@@ -96,10 +98,11 @@ fun RoastbookNavHost(pending: PendingActions, showOnboarding: Boolean, shortcuts
             }
             composable<History> {
                 HistoryDestination(
-                    split, selection, sessions,
+                    split, wide = maxWidth >= PaneRules.MEDIUM, selection, sessions,
                     onAdd = { nav.navigate(Add) },
                     onOpenPage = { id, editRating -> nav.navigate(Detail(id, editRating = editRating)) },
                     onSettings = { nav.navigate(Settings) },
+                    onInsights = { nav.navigate(Insights) },
                     layoutSwitched = { !twoPane },
                 )
             }
@@ -111,6 +114,16 @@ fun RoastbookNavHost(pending: PendingActions, showOnboarding: Boolean, shortcuts
                         // On a large screen the new coffee opens beside the list straight away.
                         if (twoPane) selection.open(id)
                         nav.navigate(History(triedSheetFor = id)) { popUpTo<History> { inclusive = true } }
+                    },
+                )
+            }
+            composable<Insights> {
+                InsightsScreen(
+                    onBack = { nav.popBackStack() },
+                    onShowCoffees = {
+                        // The page beside the list follows the coffees just chosen, not one picked before.
+                        selection.clear()
+                        nav.popBackStack<History>(inclusive = false)
                     },
                 )
             }

@@ -1,0 +1,420 @@
+[
+ {
+  "roaster": "Larkmoor Coffee",
+  "coffee_name": "Hills of Lumen",
+  "origin_country": "Ethiopia",
+  "region": "Guji",
+  "producer": "Lumen Hill washing station",
+  "process": "Washed",
+  "varietal": [
+   "Heirloom"
+  ],
+  "elevation_m": 2100,
+  "roast_level": "Light",
+  "bag_size_g": 340,
+  "tasting_notes": [
+   "peach",
+   "jasmine",
+   "honey"
+  ],
+  "ratings": [
+   5,
+   5,
+   4,
+   3,
+   5
+  ],
+  "buy_again": true,
+  "price": 22.0,
+  "days": 3,
+  "notes": "Bright and floral. Best at 93 degrees.",
+  "slug": "hills-of-lumen",
+  "tint_light": -75061,
+  "tint_dark": -12442344,
+  "accent_light": -6598096,
+  "accent_dark": -742776
+ },
+ {
+  "roaster": "Northwind Roasters",
+  "coffee_name": "Night Owl Decaf",
+  "origin_country": "Colombia",
+  "region": "Huila",
+  "producer": null,
+  "process": "Sugarcane decaf",
+  "varietal": [
+   "Caturra",
+   "Castillo"
+  ],
+  "elevation_m": 1700,
+  "roast_level": "Medium",
+  "bag_size_g": 340,
+  "tasting_notes": [
+   "cocoa",
+   "fig",
+   "brown sugar"
+  ],
+  "ratings": [
+   4,
+   4,
+   3,
+   4,
+   4
+  ],
+  "buy_again": true,
+  "price": 19.5,
+  "days": 9,
+  "notes": null,
+  "slug": "night-owl-decaf",
+  "tint_light": -3150637,
+  "tint_dark": -15059680,
+  "accent_light": -13403578,
+  "accent_dark": -7352164
+ },
+ {
+  "roaster": "Stillwick Roasters",
+  "coffee_name": "Blue Door Natural",
+  "origin_country": "Kenya",
+  "region": "Nyeri",
+  "producer": "Bluegate growers' cooperative",
+  "process": "Natural",
+  "varietal": [
+   "SL28",
+   "SL34"
+  ],
+  "elevation_m": 1850,
+  "roast_level": "Light",
+  "bag_size_g": 250,
+  "tasting_notes": [
+   "blueberry",
+   "cacao nib",
+   "black tea"
+  ],
+  "ratings": [
+   5,
+   4,
+   5,
+   4,
+   4
+  ],
+  "buy_again": false,
+  "price": 24.0,
+  "days": 16,
+  "notes": "Jammy. Split opinions at the table.",
+  "slug": "blue-door-natural",
+  "tint_light": -2825217,
+  "tint_dark": -14537401,
+  "accent_light": -11901273,
+  "accent_dark": -6308354
+ },
+ {
+  "roaster": "Sable & Rye Coffee",
+  "coffee_name": "Marigold Honey",
+  "origin_country": "Costa Rica",
+  "region": "Tarrazú",
+  "producer": "Finca Caléndula",
+  "process": "Honey",
+  "varietal": [
+   "Catuaí"
+  ],
+  "elevation_m": 1650,
+  "roast_level": "Medium light",
+  "bag_size_g": 340,
+  "tasting_notes": [
+   "apricot",
+   "caramel",
+   "black tea"
+  ],
+  "ratings": [
+   4,
+   4,
+   4,
+   3,
+   3
+  ],
+  "buy_again": false,
+  "price": 18.0,
+  "days": 24,
+  "notes": null,
+  "slug": "marigold-honey",
+  "tint_light": -794430,
+  "tint_dark": -12899571,
+  "accent_light": -7773952,
+  "accent_dark": -2115726
+ },
+ {
+  "roaster": "Larkmoor Coffee",
+  "coffee_name": "Hayloft Espresso",
+  "origin_country": "Brazil",
+  "region": "Cerrado Mineiro",
+  "producer": null,
+  "process": "Pulped natural",
+  "varietal": [
+   "Mundo Novo",
+   "Yellow Bourbon"
+  ],
+  "elevation_m": 1100,
+  "roast_level": "Medium dark",
+  "bag_size_g": 454,
+  "tasting_notes": [
+   "cherry",
+   "dark chocolate",
+   "almond"
+  ],
+  "ratings": [
+   4,
+   4,
+   2,
+   5,
+   4
+  ],
+  "buy_again": true,
+  "price": 17.0,
+  "days": 33,
+  "notes": "Pulls well at 1:2 in 28 s.",
+  "slug": "hayloft-espresso",
+  "tint_light": -10028,
+  "tint_dark": -12311775,
+  "accent_light": -6402744,
+  "accent_dark": -547426
+ },
+ {
+  "roaster": "Northwind Roasters",
+  "coffee_name": "Morning Fog Blend",
+  "origin_country": "Guatemala",
+  "region": "Huehuetenango",
+  "producer": null,
+  "process": "Washed",
+  "varietal": [
+   "Bourbon",
+   "Typica"
+  ],
+  "elevation_m": 1600,
+  "roast_level": "Medium",
+  "bag_size_g": 340,
+  "tasting_notes": [
+   "almond",
+   "milk chocolate",
+   "orange"
+  ],
+  "ratings": null,
+  "buy_again": false,
+  "price": 16.0,
+  "days": 1,
+  "notes": null,
+  "slug": "morning-fog-blend",
+  "tint_light": -336442,
+  "tint_dark": -12572910,
+  "accent_light": -6989796,
+  "accent_dark": -1200260
+ },
+ {
+  "roaster": "Stillwick Roasters",
+  "coffee_name": "Cedar Post",
+  "origin_country": "Ethiopia",
+  "region": "Sidama",
+  "producer": null,
+  "process": "Natural",
+  "varietal": [
+   "Heirloom"
+  ],
+  "elevation_m": 2050,
+  "roast_level": "Light",
+  "bag_size_g": 340,
+  "tasting_notes": [
+   "strawberry",
+   "rosehip",
+   "cream"
+  ],
+  "ratings": [
+   5,
+   5,
+   4,
+   4,
+   4
+  ],
+  "buy_again": true,
+  "price": 23.0,
+  "days": 41,
+  "notes": "Tastes like the jam jar.",
+  "slug": "cedar-post",
+  "tint_light": -206873,
+  "tint_dark": -12573903,
+  "accent_light": -6926990,
+  "accent_dark": -1072185
+ },
+ {
+  "roaster": "Larkmoor Coffee",
+  "coffee_name": "Paper Lantern",
+  "origin_country": "Colombia",
+  "region": "Nariño",
+  "producer": null,
+  "process": "Washed",
+  "varietal": [
+   "Caturra"
+  ],
+  "elevation_m": 1900,
+  "roast_level": "Medium light",
+  "bag_size_g": 340,
+  "tasting_notes": [
+   "red apple",
+   "toffee",
+   "lime"
+  ],
+  "ratings": [
+   4,
+   4,
+   4,
+   3,
+   5
+  ],
+  "buy_again": false,
+  "price": 19.0,
+  "days": 52,
+  "notes": null,
+  "slug": "paper-lantern",
+  "tint_light": -205625,
+  "tint_dark": -12507372,
+  "accent_light": -6859229,
+  "accent_dark": -1004161
+ },
+ {
+  "roaster": "Sable & Rye Coffee",
+  "coffee_name": "Second Shift",
+  "origin_country": "Brazil",
+  "region": "Sul de Minas",
+  "producer": null,
+  "process": "Natural",
+  "varietal": [
+   "Catuaí"
+  ],
+  "elevation_m": 1200,
+  "roast_level": "Medium",
+  "bag_size_g": 340,
+  "tasting_notes": [
+   "walnut",
+   "malt",
+   "raisin"
+  ],
+  "ratings": [
+   3,
+   3,
+   2,
+   4,
+   3
+  ],
+  "buy_again": false,
+  "price": 15.0,
+  "days": 63,
+  "notes": null,
+  "slug": "second-shift",
+  "tint_light": -532797,
+  "tint_dark": -12703473,
+  "accent_light": -7316467,
+  "accent_dark": -1592458
+ },
+ {
+  "roaster": "Northwind Roasters",
+  "coffee_name": "Lantern Street",
+  "origin_country": "Ethiopia",
+  "region": "Yirgacheffe",
+  "producer": null,
+  "process": "Washed",
+  "varietal": [
+   "Heirloom"
+  ],
+  "elevation_m": 2000,
+  "roast_level": "Light",
+  "bag_size_g": 340,
+  "tasting_notes": [
+   "bergamot",
+   "lemon",
+   "honey"
+  ],
+  "ratings": [
+   5,
+   4,
+   5,
+   3,
+   5
+  ],
+  "buy_again": true,
+  "price": 21.0,
+  "days": 74,
+  "notes": "The one to bring to a friend.",
+  "slug": "lantern-street",
+  "tint_light": -4002327,
+  "tint_dark": -16501197,
+  "accent_light": -16745353,
+  "accent_dark": -9907508
+ },
+ {
+  "roaster": "Stillwick Roasters",
+  "coffee_name": "Copper Kettle",
+  "origin_country": "Guatemala",
+  "region": "Antigua",
+  "producer": null,
+  "process": "Washed",
+  "varietal": [
+   "Bourbon"
+  ],
+  "elevation_m": 1550,
+  "roast_level": "Medium",
+  "bag_size_g": 340,
+  "tasting_notes": [
+   "cocoa",
+   "orange",
+   "clove"
+  ],
+  "ratings": [
+   4,
+   3,
+   3,
+   4,
+   3
+  ],
+  "buy_again": false,
+  "price": 17.5,
+  "days": 88,
+  "notes": null,
+  "slug": "copper-kettle",
+  "tint_light": -140343,
+  "tint_dark": -12442090,
+  "accent_light": -6728663,
+  "accent_dark": -873596
+ },
+ {
+  "roaster": "Sable & Rye Coffee",
+  "coffee_name": "Quiet Harbor",
+  "origin_country": "Colombia",
+  "region": "Tolima",
+  "producer": null,
+  "process": "Honey",
+  "varietal": [
+   "Castillo"
+  ],
+  "elevation_m": 1750,
+  "roast_level": "Medium",
+  "bag_size_g": 340,
+  "tasting_notes": [
+   "plum",
+   "brown sugar",
+   "cedar"
+  ],
+  "ratings": [
+   4,
+   4,
+   3,
+   4,
+   4
+  ],
+  "buy_again": true,
+  "price": 18.5,
+  "days": 97,
+  "notes": null,
+  "slug": "quiet-harbor",
+  "tint_light": -2956033,
+  "tint_dark": -14733753,
+  "accent_light": -12359513,
+  "accent_dark": -6766594
+ }
+]

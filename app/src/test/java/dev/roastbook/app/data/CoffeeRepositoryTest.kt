@@ -314,7 +314,7 @@ class CoffeeRepositoryTest {
     // --- filters ---
 
     @Test fun pickerFiltersNarrowTheList() = runTest {
-        db.coffeeDao().insert(CoffeeEntity("f1", 1, 1, 1, CoffeeState.LOGGED, roaster = "Alpha", originCountry = "Colombia", process = "Washed"))
+        db.coffeeDao().insert(CoffeeEntity("f1", 1, 1, 1, CoffeeState.LOGGED, roaster = "Alpha", originCountry = "Colombia", process = "Washed", roastLevel = "Light"))
         db.coffeeDao().insert(CoffeeEntity("f2", 2, 2, 2, CoffeeState.LOGGED, roaster = "Beta", originCountry = "Colombia", process = "Natural"))
         // Excluded only by the origin filter, so dropping that clause fails the first check.
         db.coffeeDao().insert(CoffeeEntity("f3", 3, 3, 3, CoffeeState.LOGGED, roaster = "Gamma", originCountry = "Ethiopia", process = "Honey"))
@@ -326,6 +326,8 @@ class CoffeeRepositoryTest {
         }
         assertEquals(setOf("f1", "f2"), ids(HistoryFilter(originCountry = "colombia")))
         assertEquals(setOf("f2"), ids(HistoryFilter(process = "Natural")))
+        assertEquals(setOf("f1"), ids(HistoryFilter(roastLevel = "light")))
+        assertEquals("spaces around it don't make it another value", setOf("f1"), ids(HistoryFilter(process = " washed ")))
         assertEquals(setOf("f1"), ids(HistoryFilter(roaster = "Alpha", originCountry = "Colombia")))
         assertEquals(emptySet<String>(), ids(HistoryFilter(dateRange = dev.roastbook.app.data.db.DateRange.DAYS_30)))
         assertEquals(setOf("f1", "f2", "f3"), ids(HistoryFilter(dateRange = dev.roastbook.app.data.db.DateRange.ANY)))

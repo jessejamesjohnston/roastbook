@@ -16,6 +16,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.performKeyInput
@@ -32,6 +33,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityOptionsCompat
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
@@ -120,7 +122,7 @@ class HistoryScreenTest {
         }
     }
 
-    private fun show(vm: HistoryViewModel, selectedId: String? = null, highContrast: Boolean = false) {
+    private fun show(vm: HistoryViewModel, selectedId: String? = null, highContrast: Boolean = false, pinnedAdd: Boolean = false) {
         compose.setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides object : ActivityResultRegistryOwner {
                 override val activityResultRegistry = grantingRegistry
@@ -128,7 +130,7 @@ class HistoryScreenTest {
                 RoastbookTheme(darkTheme = false, highContrast = highContrast) {
                     HistoryScreen(
                         onAdd = { adds++ }, onOpen = { opened += it }, onOpenRatingEditor = { ratingEditorOpened += it },
-                        onSettings = { settings++ }, selectedId = selectedId, vm = vm,
+                        onSettings = { settings++ }, pinnedAdd = pinnedAdd, selectedId = selectedId, vm = vm,
                     )
                 }
             }
@@ -169,21 +171,25 @@ class HistoryScreenTest {
      * With a keyboard attached, Android gives a window its default focus as it opens (and on the
      * first Tab when nothing holds focus), which reaches Compose as a search downward from the top
      * left. On a wide window that search prefers the search field, close to the left edge, over
-     * Filters at the far end, so Filters and Settings came last. Reading order starts at the top bar.
+     * the top bar's buttons at the far end, so those came last. Reading order starts at the top bar.
      */
     @Config(qualifiers = "w1280dp-h800dp")
-    @Test fun aWindowsDefaultFocusIsFiltersNotTheSearchField() {
+    @Test fun aWindowsDefaultFocusIsTheTopBarNotTheSearchField() {
+        insert("a") { copy(coffeeName = "Harbor Fog") }
         show(vm())
+        waitForText("Harbor Fog")
         compose.runOnUiThread { compose.activity.window.decorView.restoreDefaultFocus() }
         compose.waitForIdle()
         val focused = compose.onAllNodes(isFocused()).fetchSemanticsNodes().map { it.config }
-        assertTrue("focus went to $focused", focused.any { it.getOrElseNullable(SemanticsProperties.ContentDescription) { null } == listOf(str(R.string.history_filters)) })
+        assertTrue("focus went to $focused", focused.any { it.getOrElseNullable(SemanticsProperties.ContentDescription) { null } == listOf(str(R.string.insights_title)) })
     }
 
     /** Only the window's default focus and Tab are sent to Filters: selecting the search field focuses it. */
     @Config(qualifiers = "w1280dp-h800dp")
     @Test fun selectingTheSearchFieldStillFocusesIt() {
+        insert("a") { copy(coffeeName = "Harbor Fog", extractionSource = ExtractionSource.OCR) }
         show(vm())
+        waitForText("Harbor Fog")
         compose.onNode(hasSetTextAction()).performClick()
         compose.onNode(hasSetTextAction()).assertIsFocused()
     }
@@ -192,8 +198,62 @@ class HistoryScreenTest {
         show(vm())
         waitForText(str(R.string.history_empty_title))
         compose.onNodeWithText(str(R.string.history_empty_subtitle)).assertExists()
-        compose.onNodeWithText(coffees(0)).assertExists()
         compose.onNodeWithText(str(R.string.banner_no_folder)).assertDoesNotExist()
+    }
+
+    /** Nothing to search, sort, filter or compare yet: the title, Settings and the way to start. */
+    @Test fun anEmptyBookShowsNoSearchSortFilterOrInsights() {
+        show(vm())
+        waitFor { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText(str(R.string.sort_recent)).assertDoesNotExist()
+        compose.onNodeWithText(coffees(0)).assertDoesNotExist()
+        for (gone in listOf(R.string.history_filters, R.string.insights_title)) {
+            compose.onNodeWithContentDescription(str(gone)).assertDoesNotExist()
+        }
+        compose.onNodeWithContentDescription(str(R.string.history_settings)).assertExists()
+
+        // The first coffee brings them all.
+        insert("a") { copy(coffeeName = "Harbor Fog") }
+        waitForText("Harbor Fog")
+        compose.onNode(hasSetTextAction()).assertExists()
+        compose.onNodeWithContentDescription(str(R.string.history_filters)).assertExists()
+    }
+
+    @Config(qualifiers = "w640dp-h300dp-land", fontScale = 1.3f)
+    @Test fun inAShortWindowAnEmptyBooksOnlyButtonKeepsItsHeight() {
+        show(vm())
+        waitForText(str(R.string.history_empty_title))
+        val button = compose.onNode(hasText(str(R.string.fab_add_coffee)) and hasClickAction()).performScrollTo()
+        val height = with(compose.density) { button.fetchSemanticsNode().size.height.toDp() }
+        assertTrue("$height", height >= 48.dp)
+        button.performClick()
+        assertEquals(1, adds)
+    }
+
+    @Config(qualifiers = "w360dp-h740dp")
+    @Test fun aLongRoasterNameLeavesClearInReach() {
+        insert("a") { copy(roaster = "The Very Long Named Coffee Roasting Company of the Harbor", coffeeName = "Harbor Fog", extractionSource = ExtractionSource.OCR) }
+        val vm = vm()
+        show(vm)
+        waitForText("Harbor Fog")
+        vm.setRoaster("The Very Long Named Coffee Roasting Company of the Harbor")
+        waitForText("Showing:")
+        val clear = compose.onNodeWithText(str(R.string.filter_clear_short))
+        val width = with(compose.density) { clear.fetchSemanticsNode().size.width.toDp() }
+        assertTrue("Clear is $width wide", width >= 40.dp)
+        clear.performClick()
+        assertEquals(null, vm.filter.value.roaster)
+    }
+
+    @Config(qualifiers = "w480dp-h600dp")
+    @Test fun onAWideWindowTheAddButtonHasARowOfItsOwnBelowEveryCoffee() {
+        repeat(20) { i -> insert("c$i", at = 1_000L + i) { copy(coffeeName = "Coffee $i", extractionSource = ExtractionSource.OCR) } }
+        show(vm(), pinnedAdd = true)
+        waitForText("Coffee 19")
+        val add = compose.onNode(hasText(str(R.string.fab_add_coffee)) and hasClickAction()).fetchSemanticsNode().boundsInRoot
+        val rows = compose.onAllNodes(hasText("Coffee ", substring = true) and hasClickAction()).fetchSemanticsNodes()
+        assertTrue(rows.size > 2)
+        rows.forEach { row -> assertTrue("a coffee at ${row.boundsInRoot} under the button at $add", row.boundsInRoot.bottom <= add.top) }
     }
 
     @Test fun theHeaderCountsCoffeesAndHowManyAreLeftToRate() {
@@ -278,7 +338,9 @@ class HistoryScreenTest {
     }
 
     @Test fun theAddButtonAndTheSettingsButtonCallBack() {
+        insert("a") { copy(coffeeName = "Harbor Fog") }
         show(vm())
+        waitForText("Harbor Fog")
         compose.onNodeWithContentDescription(str(R.string.fab_add_coffee)).performClick()
         compose.onNodeWithContentDescription(str(R.string.history_settings)).performClick()
         assertEquals(1, adds)
@@ -400,10 +462,13 @@ class HistoryScreenTest {
 
     // Filters
 
-    @Test fun onAnEmptyBookEveryPickerSaysNoneYet() {
+    @Test fun whileNoCoffeeHasADetailItsPickerSaysNoneYet() {
+        insert("a") { copy(coffeeName = "Harbor Fog", extractionSource = ExtractionSource.OCR) }
         show(vm())
+        waitForText("Harbor Fog")
         openFilters()
-        compose.onAllNodesWithText(str(R.string.filter_none_yet)).assertCountEquals(4)
+        // Where it came from, roaster, country, process and roast level.
+        compose.onAllNodesWithText(str(R.string.filter_none_yet)).assertCountEquals(5)
         compose.onNodeWithText(str(R.string.filter_clear)).assertDoesNotExist()
     }
 
@@ -598,7 +663,9 @@ class HistoryScreenTest {
     }
 
     @Test fun theFilterSheetClosesOnlyWhenItsSlideEnds() {
+        insert("a") { copy(coffeeName = "Harbor Fog", extractionSource = ExtractionSource.OCR) }
         show(vm())
+        waitForText("Harbor Fog")
         val title = str(R.string.filter_title)
         aCutShortSlideClosesNothing(title, open = { openFilters() },
             isOpen = { compose.onAllNodes(hasText(title)).fetchSemanticsNodes().isNotEmpty() })
@@ -630,11 +697,13 @@ class HistoryScreenTest {
     }
 
     @Test fun escapeClosesTheFilterSheetWithNothingFocusedOnTheDragHandleOrOnARow() {
+        insert("a") { copy(coffeeName = "Harbor Fog", extractionSource = ExtractionSource.OCR) }
         show(vm())
+        waitForText("Harbor Fog")
         escapeClosesEachWay(
             str(R.string.filter_title),
             open = { way -> tapOrEnter(compose.onNodeWithContentDescription(str(R.string.history_filters)), way) },
-            closed = { compose.onNodeWithText(str(R.string.history_empty_title)).assertExists() },
+            closed = { compose.onNodeWithText("Harbor Fog").assertExists() },
         )
     }
 

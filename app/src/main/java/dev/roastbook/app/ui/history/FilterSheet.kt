@@ -62,6 +62,7 @@ import dev.roastbook.app.data.db.SourceEntity
 @Composable
 fun FilterSheet(
     filter: HistoryFilter, sources: List<SourceEntity>, roasters: List<String>, origins: List<String>, processes: List<String>,
+    roastLevels: List<String>,
     vm: HistoryViewModel, onDismiss: () -> Unit,
 ) {
     // Opens all the way: half open, the sheet's scrolling column runs past the window's bottom edge,
@@ -85,6 +86,7 @@ fun FilterSheet(
             PickerRow(stringResource(R.string.field_roaster), filter.roaster, roasters.map { it to it }) { vm.setRoaster(it) }
             PickerRow(stringResource(R.string.field_origin_country), filter.originCountry, origins.map { it to it }) { vm.setOrigin(it) }
             PickerRow(stringResource(R.string.field_process), filter.process, processes.map { it to it }) { vm.setProcess(it) }
+            PickerRow(stringResource(R.string.field_roast_level), filter.roastLevel, roastLevels.map { it to it }) { vm.setRoastLevel(it) }
             // The date row reads like every row above it; its choices are chips, "Any time" included.
             Text(stringResource(R.string.filter_logged), style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.heightIn(min = 48.dp).padding(vertical = 8.dp).semantics { heading() })

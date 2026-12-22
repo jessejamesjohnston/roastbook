@@ -83,10 +83,14 @@ internal fun BackupCard(vm: SettingsViewModel) {
     SettingsCard(title = stringResource(R.string.settings_backup)) {
         Text(stringResource(R.string.settings_backup_explainer), style = MaterialTheme.typography.bodyMedium, color = muted)
         Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // The button goes under the folder's name where the two don't fit side by side.
+        FlowRow(
+            Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
             // One TalkBack stop, "Backup folder, Not set", before the button (read apart, the
             // button came between the label and its value).
-            Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+            Column(Modifier.semantics(mergeDescendants = true) {}) {
                 Text(stringResource(R.string.settings_backup_folder), style = MaterialTheme.typography.labelMedium, color = muted)
                 Text(ui.folderName ?: stringResource(R.string.settings_backup_folder_none), style = MaterialTheme.typography.bodyLarge)
             }

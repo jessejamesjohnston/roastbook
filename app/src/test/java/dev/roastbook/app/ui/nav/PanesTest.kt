@@ -8,11 +8,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.test.core.app.ApplicationProvider
-import dev.roastbook.app.R
 import dev.roastbook.app.ui.theme.RoastbookTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,26 +20,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** The large-screen panes: the window split, the two panes' widths, and the right pane's tip. */
+/** The large-screen panes: the window split and the two panes' widths. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = android.app.Application::class, qualifiers = "w1280dp-h800dp")
 class PanesTest {
     @get:Rule val compose = createComposeRule()
-    private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-
-    @Test fun withNoCoffeesTheRightPaneSaysWhereTheyWillShowUp() {
-        compose.setContent { RoastbookTheme { DetailPlaceholder(hasCoffees = false) } }
-        compose.onNodeWithText(context.getString(R.string.pane_empty_title)).assertExists()
-        compose.onNodeWithText(context.getString(R.string.pane_empty_body)).assertExists()
-        compose.onNodeWithText(context.getString(R.string.pane_pick_title)).assertDoesNotExist()
-    }
-
-    @Test fun withCoffeesTheRightPaneAsksForOneToBePicked() {
-        compose.setContent { RoastbookTheme { DetailPlaceholder(hasCoffees = true) } }
-        compose.onNodeWithText(context.getString(R.string.pane_pick_title)).assertExists()
-        compose.onNodeWithText(context.getString(R.string.pane_pick_body)).assertExists()
-        compose.onNodeWithText(context.getString(R.string.pane_empty_title)).assertDoesNotExist()
-    }
 
     private fun panes(split: PaneSplit) {
         compose.setContent {
@@ -83,10 +65,10 @@ class PanesTest {
         return out!!
     }
 
-    @Test fun withoutAFoldTheWindowSplitsInHalfWhenWide() {
+    @Test fun withoutAFoldAWideWindowGivesThePageTheLargerPart() {
         val s = splitFor(1280.dp, 800.dp)
         assertTrue(s.twoPane)
-        assertEquals(640.dp, s.listWidth)
+        assertEquals(480.dp, s.listWidth)
         assertEquals(0.dp, s.gap)
     }
 

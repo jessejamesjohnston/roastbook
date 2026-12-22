@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.FilterChip
@@ -47,6 +48,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.roastbook.app.R
 import dev.roastbook.app.ui.components.ChoiceChipDefaults
@@ -57,17 +59,20 @@ import dev.roastbook.app.data.db.DateRange
 import dev.roastbook.app.data.db.HistoryFilter
 import dev.roastbook.app.data.db.HistorySort
 import dev.roastbook.app.data.db.SourceEntity
+import androidx.compose.ui.graphics.vector.ImageVector
 
 /**
  * The top of the journal list: the title with its counter (or, while filtered, the filter line),
- * the filter and settings buttons, the backup banner when there is one, search, and the sort chips.
+ * the insights, filter and settings buttons, the backup banner when there is one, search, and the
+ * sort chips. Without [showTools] (an empty journal) only the title and Settings are left: there is
+ * nothing to search, sort or compare. [topFocus] goes to the first button shown.
  */
 @Composable
 fun HistoryHeader(
     filter: HistoryFilter, sources: List<SourceEntity>, count: Int, unrated: Int, backupNudge: BackupNudge?,
-    sort: HistorySort, descending: Boolean, filtersFocus: FocusRequester,
+    sort: HistorySort, descending: Boolean, topFocus: FocusRequester, showTools: Boolean,
     onClearFilters: () -> Unit, onOpenFilters: () -> Unit, onSettings: () -> Unit,
-    onSearch: (String) -> Unit, onSort: (HistorySort) -> Unit,
+    onInsights: () -> Unit, onSearch: (String) -> Unit, onSort: (HistorySort) -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -77,27 +82,32 @@ fun HistoryHeader(
             Text(stringResource(R.string.app_name), style = title, maxLines = 1, softWrap = false,
                 autoSize = TextAutoSize.StepBased(minFontSize = 16.sp, maxFontSize = title.fontSize),
                 modifier = Modifier.semantics { heading() })
-            CounterOrFilterLine(filter, sources, count, unrated, onClearFilters)
+            if (showTools) CounterOrFilterLine(filter, sources, count, unrated, onClearFilters)
         }
         val filtered = filter.isActive
-        IconButton(
+        if (showTools) {
+            HeaderButton(Icons.Default.Insights, R.string.insights_title, onInsights, Modifier.focusRequester(topFocus))
+            Spacer(Modifier.width(8.dp))
+        }
+        if (showTools) IconButton(
             onClick = onOpenFilters,
-            modifier = Modifier.focusRequester(filtersFocus).clip(CircleShape)
+            modifier = Modifier.clip(CircleShape)
                 .background(if (filtered) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer).focusRing(CircleShape, onFill = true),
         ) {
             Icon(Icons.Default.Tune, contentDescription = stringResource(R.string.history_filters),
                 tint = if (filtered) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.width(8.dp))
-        IconButton(onClick = onSettings, modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainer).focusRing(CircleShape)) {
-            Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.history_settings),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        HeaderButton(
+            Icons.Default.Settings, R.string.history_settings, onSettings,
+            if (showTools) Modifier else Modifier.focusRequester(topFocus),
+        )
     }
     backupNudge?.let { nudge ->
         Spacer(Modifier.height(12.dp))
         BackupBanner(nudge, onSettings)
     }
+    if (!showTools) return
     Spacer(Modifier.height(12.dp))
     TextField(
         value = filter.search, onValueChange = onSearch, singleLine = true,
@@ -116,6 +126,14 @@ fun HistoryHeader(
     Spacer(Modifier.height(6.dp))
 }
 
+/** A round button of the top bar. */
+@Composable
+private fun HeaderButton(icon: ImageVector, label: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    IconButton(onClick = onClick, modifier = modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainer).focusRing(CircleShape)) {
+        Icon(icon, contentDescription = stringResource(label), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
 /** "12 coffees, 2 to rate", or, while any filter is on, what is showing and a Clear link. */
 @Composable
 private fun CounterOrFilterLine(filter: HistoryFilter, sources: List<SourceEntity>, count: Int, unrated: Int, onClearFilters: () -> Unit) {
@@ -123,7 +141,7 @@ private fun CounterOrFilterLine(filter: HistoryFilter, sources: List<SourceEntit
         stringResource(R.string.filter_unrated).takeIf { filter.unratedOnly },
         stringResource(R.string.filter_buy_again).takeIf { filter.buyAgainOnly },
         filter.sourceId?.let { id -> sources.firstOrNull { it.id == id }?.name },
-        filter.roaster, filter.originCountry, filter.process,
+        filter.roaster, filter.originCountry, filter.process, filter.roastLevel,
         filter.dateRange.takeIf { it != DateRange.ANY }?.let { stringResource(it.label()) },
     )
     if (active.isEmpty()) {
@@ -135,7 +153,9 @@ private fun CounterOrFilterLine(filter: HistoryFilter, sources: List<SourceEntit
     } else Row(verticalAlignment = Alignment.CenterVertically) {
         // The counter line becomes the filter line: same slot, nothing below it moves.
         Text(stringResource(R.string.filter_showing, active.joinToString(" · ")),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
+            // A long name gives way to Clear, never the other way round.
+            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         Text(stringResource(R.string.filter_clear_short), style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(start = 4.dp).minimumInteractiveComponentSize().clip(RoundedCornerShape(6.dp))

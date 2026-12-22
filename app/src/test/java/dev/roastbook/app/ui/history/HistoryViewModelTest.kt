@@ -132,12 +132,21 @@ class HistoryViewModelTest {
         assertTrue("a different sort starts over at descending", vm.descending.value)
     }
 
+    /** The app restored on Insights has no journal yet: the choice is waiting when its ViewModel is built. */
+    @Test fun aFilterChosenBeforeTheJournalExistsIsTakenAsItOpens() {
+        val chosen = HistoryFilter(originCountry = "Kenya")
+        pending.journalFilter.value = chosen
+        val vm = vm()
+        assertEquals(chosen, vm.filter.value)
+        assertNull("taken once", pending.journalFilter.value)
+    }
+
     @Test fun clearingFiltersKeepsTheSearchText() {
         val vm = vm()
         vm.setSearch("plum")
         vm.toggleUnrated(); vm.toggleBuyAgain(); vm.setSource("s1"); vm.setRoaster("Larkmoor")
-        vm.setOrigin("Kenya"); vm.setProcess("Washed"); vm.setDateRange(DateRange.THIS_YEAR)
-        assertEquals(HistoryFilter("plum", true, true, "s1", "Larkmoor", "Kenya", "Washed", DateRange.THIS_YEAR), vm.filter.value)
+        vm.setOrigin("Kenya"); vm.setProcess("Washed"); vm.setRoastLevel("Light"); vm.setDateRange(DateRange.THIS_YEAR)
+        assertEquals(HistoryFilter("plum", true, true, "s1", "Larkmoor", "Kenya", "Washed", "Light", DateRange.THIS_YEAR), vm.filter.value)
         vm.clearFilters()
         assertEquals(HistoryFilter(search = "plum"), vm.filter.value)
     }

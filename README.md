@@ -21,7 +21,7 @@
 <p align="center"><sub>Android 12 or newer · phones, foldables and tablets · no account, no ads, no server of ours · Apache License 2.0</sub></p>
 
 <p align="center">
-  <img src="docs/images/hero.png" width="880" alt="Three Roastbook screens: the journal list with six tinted coffees, a coffee's page with its bag photo and ratings, and a search for a tasting note">
+  <img src="docs/images/hero.png" width="880" alt="Three Roastbook screens: the journal list with its tinted coffees, a coffee's page with its bag photo and ratings, and Insights saying which country's coffee scores best">
 </p>
 
 ## What it does
@@ -40,6 +40,9 @@ roaster with the peach one" is a quick search a year later.
   second look a few days after your first rating.
 - **You find it again.** Search by roaster, coffee or note; sort by date, any rating or price;
   filter to unrated coffees or ones you would buy again. Each row is tinted with its bag's colors.
+- **It tells you what you like.** Insights averages your scores by country, process, roaster and
+  roast level, and names a clear favorite once there is one. Tap any average to see those
+  coffees in the journal. It is worked out on the device from your ratings alone.
 - **Backups are yours.** Android's backup keeps the journal, and Roastbook can write a zip with
   full photos to a folder you choose, daily or on demand, and restore from it on a new phone.
 
@@ -47,17 +50,19 @@ roaster with the peach one" is a quick search a year later.
 
 <table>
   <tr>
-    <td><img src="docs/images/phone-journal.png" width="260" alt="The journal: six coffees, each row tinted with its bag's color, showing roaster, name, tasting notes and score"></td>
-    <td><img src="docs/images/phone-detail.png" width="260" alt="A coffee's page: the bag photo, origin and process, and the five ratings with an overall score"></td>
-    <td><img src="docs/images/phone-search.png" width="260" alt="Search for a tasting note, with the matching coffees listed"></td>
+    <td><img src="docs/images/phone-journal.png" width="195" alt="The journal: a list of coffees, each row tinted with its bag's color, showing roaster, name, tasting notes and score"></td>
+    <td><img src="docs/images/phone-detail.png" width="195" alt="A coffee's page: the bag photo, origin and process, and the five ratings with an overall score"></td>
+    <td><img src="docs/images/phone-search.png" width="195" alt="Search for a tasting note, with the matching coffees listed"></td>
+    <td><img src="docs/images/phone-insights.png" width="195" alt="Insights: a sentence naming the favorite country, then average scores as bars by country, process and roaster"></td>
   </tr>
   <tr>
     <td>The journal, each row tinted by its bag.</td>
     <td>A coffee's page.</td>
     <td>Search by a tasting note.</td>
+    <td>What your ratings add up to.</td>
   </tr>
   <tr>
-    <td colspan="3"><img src="docs/images/tablet.png" width="800" alt="On a tablet, the journal and the selected coffee's page side by side"></td>
+    <td colspan="4"><img src="docs/images/tablet.png" width="800" alt="On a tablet, the journal and the selected coffee's page side by side"></td>
   </tr>
 </table>
 
@@ -153,10 +158,10 @@ catalog, or when the bundled notice files are missing; the notices generator
 (`scripts/third_party_notices.py`) refuses to write a partial file. The 2.6 GB model download is
 pinned to a commit and a SHA-256.
 
-**Tests.** 1241 JVM unit tests (Robolectric and Compose UI tests) cover every extraction branch,
+**Tests.** Over 1300 JVM unit tests (Robolectric and Compose UI tests) cover every extraction branch,
 the backup and restore paths, Room migrations across four exported schemas, the tap-only roaster
 lookup, color contrast as numbers, the update check, the screens and the wording of every
-string. CI fails if line coverage drops below 95% (`scripts/coverage.py` reports 98.9% today and
+string, and compare the main screens with a reference picture at phone, tablet and laptop size. CI fails if line coverage drops below 95% (`scripts/coverage.py` reports 98.9% today and
 names each SDK adapter it leaves out, with the runtime it needs). The app has been walked on two
 recent phones from different makers and on phone and tablet emulators. It also runs on a Googlebook,
 on-device reading included, though that isn't a device it's made for: photographing a bag of coffee
@@ -191,7 +196,6 @@ that make the README images are in [tools/screenshots](tools/screenshots).
 
 Next:
 
-- Insights: average scores by origin, process, roaster and roast level.
 - A CSV export of the journal.
 
 Not planned:

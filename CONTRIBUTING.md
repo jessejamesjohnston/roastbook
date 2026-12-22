@@ -30,6 +30,10 @@ You need JDK 21 and the Android SDK with platform 37 (licenses accepted with
 python3 scripts/coverage.py --min 95
 ```
 
+The tests also compare the main screens with a reference picture in `app/src/test/pictures`. If you
+changed a screen on purpose, run `./gradlew :app:recordPictures` on Linux, look at each changed
+picture, and commit them with the change.
+
 CI runs the same commands on every pull request. Line coverage below 95% fails the build, and
 so does any compiler or lint warning, in main or test code. `scripts/coverage.py` names the few
 SDK adapters it leaves out of the coverage count, and why. The few lint checks that are off are
