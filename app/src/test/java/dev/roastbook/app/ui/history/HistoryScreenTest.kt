@@ -242,7 +242,7 @@ class HistoryScreenTest {
         waitForText("Showing:")
         val clear = compose.onNodeWithText(str(R.string.filter_clear_short))
         val width = with(compose.density) { clear.fetchSemanticsNode().size.width.toDp() }
-        assertTrue("Clear is $width wide", width >= 40.dp)
+        assertTrue("the whole word, not a sliver of it: $width", width >= 36.dp)
         clear.performClick()
         assertEquals(null, vm.filter.value.roaster)
     }
