@@ -2,8 +2,8 @@ package dev.roastbook.app.ui.detail
 
 import android.app.ActivityManager
 import android.os.Build
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.work.testing.WorkManagerTestInitHelper
+import dev.roastbook.app.data.prefs.preferencesStore
 import dev.roastbook.app.cloud.Enricher
 import dev.roastbook.app.cloud.GeminiClient
 import dev.roastbook.app.reader.LocalReaderManager
@@ -35,7 +35,7 @@ class DetailFixture(key: String? = null, eligibleForReader: Boolean = false) {
     val readNotes = ReadNotes(graph.context)
     val client = GeminiClient()
     val enricher = Enricher(graph.dao, client, secrets, graph.userPrefs)
-    val readerPrefs = ReaderPrefs(PreferenceDataStoreFactory.create { File(graph.context.noBackupFilesDir, "reader-${UUID.randomUUID()}.preferences_pb") })
+    val readerPrefs = ReaderPrefs(preferencesStore { File(graph.context.noBackupFilesDir, "reader-${UUID.randomUUID()}.preferences_pb") })
     val reader: LocalReaderManager
 
     private val abis: Array<String> = Build.SUPPORTED_ABIS

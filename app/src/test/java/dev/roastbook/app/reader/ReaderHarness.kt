@@ -3,7 +3,6 @@ package dev.roastbook.app.reader
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.CoroutineWorker
@@ -15,6 +14,7 @@ import androidx.work.WorkerParameters
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.TestDriver
 import androidx.work.testing.WorkManagerTestInitHelper
+import dev.roastbook.app.data.prefs.preferencesStore
 import dev.roastbook.app.extraction.NanoStatus
 import dev.roastbook.app.extraction.NanoTier
 import java.io.File
@@ -54,7 +54,7 @@ class ReaderHarness {
     val workManager: WorkManager get() = WorkManager.getInstance(context)
     val driver: TestDriver get() = WorkManagerTestInitHelper.getTestDriver(context)!!
 
-    val prefs = ReaderPrefs(PreferenceDataStoreFactory.create { File(context.noBackupFilesDir, "reader-${UUID.randomUUID()}.preferences_pb") })
+    val prefs = ReaderPrefs(preferencesStore { File(context.noBackupFilesDir, "reader-${UUID.randomUUID()}.preferences_pb") })
 
     private val savedAbis: Array<String> = Build.SUPPORTED_ABIS
 

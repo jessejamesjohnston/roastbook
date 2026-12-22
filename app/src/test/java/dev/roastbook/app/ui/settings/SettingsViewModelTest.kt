@@ -269,7 +269,8 @@ class SettingsViewModelTest {
         assertNull(s.folderUri)
         assertFalse(s.scheduled)
         assertEquals(why, s.off)
-        assertNull(vm.ui.value.folderName)
+        // The card hears of it from the settings file, a moment after the file has it.
+        rig.waitFor { vm.ui.value.folderName == null }
     }
 
     @Test fun pickingAFolderKeepsTheGrantAndTurnsDailyBackupOn() {

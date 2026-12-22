@@ -2,7 +2,6 @@ package dev.roastbook.app.di
 
 import android.content.Context
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
@@ -11,6 +10,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import dev.roastbook.app.data.prefs.preferencesStore
 import dev.roastbook.app.data.backup.AutoBackupAdopter
 import dev.roastbook.app.data.backup.RestoreJournal
 import dev.roastbook.app.data.db.CoffeeDao
@@ -45,7 +45,7 @@ object DatabaseModule {
     /** Preferences live under files/datastore/, which the Tier 0 backup rules include. */
     @Provides @Singleton
     fun preferences(@ApplicationContext context: Context): DataStore<Preferences> =
-        PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("settings") }
+        preferencesStore { context.preferencesDataStoreFile("settings") }
 
     /**
      * Device-scoped reader state, in its own store under no_backup/ (never backed up; see
@@ -54,7 +54,7 @@ object DatabaseModule {
      */
     @Provides @Singleton
     fun readerPrefs(@ApplicationContext context: Context): ReaderPrefs =
-        ReaderPrefs(PreferenceDataStoreFactory.create { File(context.noBackupFilesDir, "reader-settings.preferences_pb") })
+        ReaderPrefs(preferencesStore { File(context.noBackupFilesDir, "reader-settings.preferences_pb") })
 
     @Provides
     fun clock(): Clock = Clock { System.currentTimeMillis() }

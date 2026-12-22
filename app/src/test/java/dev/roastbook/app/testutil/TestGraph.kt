@@ -3,9 +3,9 @@ package dev.roastbook.app.testutil
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Rect
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import dev.roastbook.app.data.prefs.preferencesStore
 import dev.roastbook.app.cloud.SecretStore
 import dev.roastbook.app.color.RowColors
 import dev.roastbook.app.data.db.CoffeeEntity
@@ -41,7 +41,7 @@ class TestGraph(loadPhotos: Boolean = false) {
     val photos: PhotoStore = if (loadPhotos) PhotoStore(context) else object : PhotoStore(context) {
         override suspend fun load(relative: String, maxEdge: Int): Bitmap? = null
     }
-    val userPrefs = UserPrefs(PreferenceDataStoreFactory.create { File(context.filesDir, "test-${UUID.randomUUID()}.preferences_pb") })
+    val userPrefs = UserPrefs(preferencesStore { File(context.filesDir, "test-${UUID.randomUUID()}.preferences_pb") })
     val reminders = ReminderScheduler(context, dao)
     val hero = HeroProcessor(dao, photos, WholeBitmapCrop, NeutralPalette, NoExport)
     val repo = CoffeeRepository(context, dao, photos, hero, reminders, userPrefs)

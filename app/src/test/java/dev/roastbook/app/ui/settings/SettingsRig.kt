@@ -2,11 +2,11 @@ package dev.roastbook.app.ui.settings
 
 import android.net.Uri
 import android.os.Looper
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.roastbook.app.data.prefs.preferencesStore
 import dev.roastbook.app.cloud.GeminiClient
 import dev.roastbook.app.data.backup.AutoBackupAdopter
 import dev.roastbook.app.data.backup.BackupManager
@@ -34,7 +34,7 @@ import org.robolectric.Shadows.shadowOf
 class SettingsRig {
     val graph = TestGraph()
     val context get() = graph.context
-    val backupPrefs = BackupPrefs(PreferenceDataStoreFactory.create { File(context.filesDir, "backup-${UUID.randomUUID()}.preferences_pb") })
+    val backupPrefs = BackupPrefs(preferencesStore { File(context.filesDir, "backup-${UUID.randomUUID()}.preferences_pb") })
     val backups = BackupManager(context, graph.db, graph.photos, backupPrefs)
     val server = MockWebServer().apply { start() }
     val gemini = GeminiClient().apply { baseUrl = server.url("/").toString().trimEnd('/') }
