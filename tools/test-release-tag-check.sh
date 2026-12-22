@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
-# Proves the release-tag check in scripts/release.sh against throwaway keys in scratch repositories.
+# Proves the release-tag check in scripts/release.sh, and that it writes the release's two APKs or
+# nothing, against throwaway keys in scratch repositories.
 #
 #   tools/test-release-tag-check.sh [path/to/release.sh]
 #
 # Each case runs the whole script on a scratch repository: the tag check, a throwaway keystore made
 # here, a stub gradlew (committed in the scratch repository) that writes a stand-in APK recording
-# the commit, and stub build tools. The stubs stand in for Gradle and the SDK only; the tags, the
+# the commit and holding the processor types it was asked for, and stub build tools. The stubs stand in for Gradle and the SDK only; the tags, the
 # SSH and OpenPGP signatures, the allowed-signers files, git and ssh-keygen are all real. A case
 # expected to be refused must stop with its own message and leave dist/ unwritten.
 #
-# Needs git, ssh-keygen, gpg, keytool and python3. Everything happens in a temporary directory with
+# Needs git, ssh-keygen, gpg, keytool, python3 and unzip. Everything happens in a temporary directory with
 # its own HOME, git config and GnuPG home, so your keys, keyring and git settings are never read,
 # and it is deleted at the end. Exits non-zero if any case gives the wrong result.
 set -euo pipefail
@@ -21,7 +22,7 @@ TAG="v$VERSION"
 SCRIPT="${1:-$(dirname "$0")/../scripts/release.sh}"
 [[ -f "$SCRIPT" ]] || { echo "no release script at $SCRIPT" >&2; exit 2; }
 SCRIPT="$(cd "$(dirname "$SCRIPT")" && pwd)/$(basename "$SCRIPT")"
-for tool in git ssh-keygen gpg gpgconf keytool python3; do
+for tool in git ssh-keygen gpg gpgconf keytool python3 unzip; do
     command -v "$tool" >/dev/null || { echo "$tool not on PATH" >&2; exit 2; }
 done
 
@@ -79,7 +80,9 @@ printf '#!/bin/sh\necho called >> "%s"\nexit 1\n' "$WORK/gpg-called" > "$WORK/sh
 chmod +x "$BT/apksigner" "$BT/zipalign" "$WORK/bin/readelf" "$WORK/shim/gpg"
 
 # The scratch repository: this release script, a versionName, and a stub gradlew that writes what
-# :app:assembleRelease would (an APK recording the commit, and an R8 mapping). Given
+# :app:assembleRelease would (an APK recording the commit, with a library per processor type asked
+# for, and an R8 mapping). TEST_ABIS replaces those types, and TEST_DIFFER makes each build's code
+# its own. Given
 # TEST_MOVE_TAG_TO, it first moves the tag in the source repository to that object, as someone
 # moving the tag mid-build would.
 REPO="$WORK/repo"
@@ -100,11 +103,16 @@ if [[ -n "${TEST_MOVE_TAG_TO:-}" ]]; then
 fi
 echo built >> "$TEST_BUILD_LOG"
 mkdir -p app/build/outputs/apk/release app/build/outputs/mapping/release
-python3 - "$(git rev-parse HEAD)" <<'PY'
+ABIS=""
+for arg in "$@"; do case "$arg" in -Proastbook.abis=*) ABIS="${arg#*=}" ;; esac; done
+python3 - "$(git rev-parse HEAD)" "${TEST_ABIS:-$ABIS}" "${TEST_DIFFER:+$ABIS}" <<'PY'
 import sys, zipfile
 with zipfile.ZipFile("app/build/outputs/apk/release/app-release.apk", "w") as z:
     z.writestr("META-INF/version-control-info.textproto",
                'repositories {\n  system: GIT\n  revision: "%s"\n}\n' % sys.argv[1])
+    z.writestr("classes.dex", "code " + sys.argv[3])
+    for abi in sys.argv[2].split(","):
+        z.writestr("lib/%s/libone.so" % abi, abi)
 PY
 echo "com.merrimentlabs.roastbook.MainActivity -> com.merrimentlabs.roastbook.MainActivity:" \
     > app/build/outputs/mapping/release/mapping.txt
@@ -135,7 +143,14 @@ run_case() {
     [[ "$got" == "$want" ]] || ok=0
     grep -qF -- "$text" <<<"$out" || ok=0
     if [[ "$want" == pass ]]; then
-        [[ -f "$REPO/dist/$APP-$VERSION.apk" && -f "$REPO/dist/SHA256SUMS" ]] || ok=0
+        # Both files, each with its own processor types, and a checksum line for each.
+        [[ "$(unzip -Z1 "$REPO/dist/$APP-$VERSION-arm64-v8a.apk" 'lib/*')" == $'lib/arm64-v8a/libone.so\nlib/armeabi-v7a/libone.so' ]] || ok=0
+        [[ "$(unzip -Z1 "$REPO/dist/$APP-$VERSION-x86_64.apk" 'lib/*')" == 'lib/x86_64/libone.so' ]] || ok=0
+        [[ "$(cd "$REPO/dist" && python3 - <<'PY'
+import hashlib
+print(sum(hashlib.sha256(open(n, "rb").read()).hexdigest() == h for h, n in (l.split() for l in open("SHA256SUMS"))))
+PY
+)" == 2 ]] || ok=0
     else
         [[ ! -e "$REPO/dist" ]] || ok=0
     fi
@@ -214,7 +229,7 @@ g tag -d v0.9.0 >/dev/null
 retag; g tag -s "$TAG" -m "$APP $VERSION" "$COMMIT_B"; MOVED="$(g rev-parse "$TAG")"
 retag; g tag -s "$TAG" -m "$APP $VERSION" "$COMMIT_A"
 run_case "tag moved after the first check" refuse "moved during the build" "${PREFIX}_TAG_KEY=$OWNER_FP" TEST_MOVE_TAG_TO="$MOVED"
-[[ "$(cat "$WORK/build.log" 2>/dev/null)" == built ]] || { FAILED=1; ROWS+=("WRONG | tag moved after the first check | the stub build never ran |"); }
+[[ "$(sort -u "$WORK/build.log" 2>/dev/null)" == built ]] || { FAILED=1; ROWS+=("WRONG | tag moved after the first check | the stub build never ran |"); }
 # 14. git config points gpg.ssh.program at a verifier that calls everything good, and a key the
 #    file does not list signed the tag.
 retag; g -c user.signingkey="$HOME/.ssh/stranger" tag -s "$TAG" -m "$APP $VERSION" "$COMMIT_A"
@@ -236,6 +251,11 @@ if (( rc == 0 )) && grep -qF "passes the release-tag check (commit $COMMIT_A)" <
 else
     FAILED=1; ROWS+=("WRONG | --check-tag on the correctly signed tag | exit $rc | $(tail -1 <<<"$out")")
 fi
+# 17. The two files must differ in their native code only.
+retag; g tag -s "$TAG" -m "$APP $VERSION" "$COMMIT_A"
+run_case "the two builds' code differs" refuse "differ in more than their native code" "${PREFIX}_TAG_KEY=$OWNER_FP" TEST_DIFFER=1
+# 18. A file holding the wrong processor types.
+run_case "native code for other processors" refuse "holds native code for x86_64, not arm64-v8a,armeabi-v7a" "${PREFIX}_TAG_KEY=$OWNER_FP" TEST_ABIS=x86_64
 
 echo "Release-tag check, $(basename "$SCRIPT") ($SCRIPT):"
 printf '%s\n' "${ROWS[@]}"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build and sign a Roastbook release APK from a clean checkout of a tag, then verify it.
+# Build and sign the two APKs of a Roastbook release from a clean checkout of a tag, then verify them.
 #
 #   scripts/release.sh v0.4.0            build, sign and verify
 #   scripts/release.sh --check-tag <tag> run the release-tag check only (git and ssh-keygen only)
@@ -37,10 +37,21 @@
 # never put on a command line and never written to disk, and Gradle runs without its daemon or
 # configuration cache so it does not outlive this run.
 #
-# Output in dist/: roastbook-<version>.apk, SHA256SUMS and roastbook-<version>-mapping.txt (R8's
-# map from obfuscated names back to the source names; kept to read crash stack traces from this
-# build, never published). Nothing lands there unless the build succeeds and every check passes.
+# Native code is most of the download, so a release is two files, each with only what its devices run:
+#   roastbook-<version>-arm64-v8a.apk   phones, tablets and every other ARM device, 32-bit ones too
+#   roastbook-<version>-x86_64.apk      Googlebooks and Chromebooks with an Intel or AMD processor
+# The names carry Android's own name for the processor, which is how updaters such as Obtainium pick
+# the right file. Everything outside lib/ is the same in both, the versionCode included, so either one
+# installs over the other and over any earlier release.
+#
+# Output in dist/: the two APKs, SHA256SUMS for both, and roastbook-<version>-mapping.txt (R8's
+# map from obfuscated names back to the source names, the same for both; kept to read crash stack
+# traces from this build, never published). Nothing lands there unless both builds succeed and every
+# check passes.
 set -euo pipefail
+
+ARM_ABIS="arm64-v8a,armeabi-v7a"
+INTEL_ABIS="x86_64"
 
 OFFICIAL_CERT="D8:79:AD:13:90:76:D9:92:D6:37:CF:A9:E3:A4:6C:84:2C:9C:E1:99:0A:AC:2A:B6:5B:0F:D7:6E:97:76:38:E1"
 EXPECTED_CERT="${ROASTBOOK_EXPECTED_CERT:-$OFFICIAL_CERT}"
@@ -128,6 +139,12 @@ fi
 # Set when --verify ran without readelf, so the result says which check it left out.
 SKIPPED=""
 
+# The processor types an APK carries native code for, sorted and comma-separated.
+abis() { unzip -Z1 "$1" 'lib/*' 2>/dev/null | cut -d/ -f2 | sort -u | paste -sd, - || true; }
+
+# Everything in an APK except its native code: a checksum and a name per file.
+contents() { unzip -v "$1" | awk '$8 != "" && $7 ~ /^[0-9a-f]+$/ && $8 !~ /^lib\// {print $7, $8}' | sort; }
+
 # Every check a release APK must pass. Prints what it checked; returns non-zero on any failure.
 verify() {
     local apk="$1" fail=0 out rc sha dn
@@ -159,6 +176,9 @@ verify() {
     vcs=$(unzip -p "$apk" META-INF/version-control-info.textproto 2>/dev/null || true)
     rev=$(sed -n 's/^ *revision: "\([0-9a-f]*\)".*/\1/p' <<<"$vcs" | head -1)
     if [[ -n "$rev" ]]; then echo "Recorded commit: $rev"; else echo "  no commit recorded (META-INF/version-control-info.textproto)" >&2; fail=1; fi
+
+    echo "== Native code"
+    echo "Processors: $(abis "$apk")"
 
     echo "== 16 KB page size: zip alignment of stored libraries"
     if "$BUILD_TOOLS/zipalign" -c -P 16 -v 4 "$apk" >/dev/null; then echo "zipalign -c -P 16: ok"; else echo "  zipalign -P 16 check failed" >&2; fail=1; fi
@@ -259,18 +279,35 @@ export ROASTBOOK_KEYSTORE_STOREPASSWORD="$ROASTBOOK_KEYSTORE_PASS"
 export ROASTBOOK_KEYSTORE_KEYPASSWORD="$ROASTBOOK_KEYSTORE_PASS"
 unset ROASTBOOK_KEYSTORE_PASS
 
-echo "release: building $TAG ($(git rev-parse --short HEAD)) with R8"
-./gradlew --no-daemon --no-configuration-cache --no-build-cache --console=plain -q :app:assembleRelease
+ARM_APK="roastbook-$VERSION-arm64-v8a.apk"
+INTEL_APK="roastbook-$VERSION-x86_64.apk"
+BUILT_MAPPING=app/build/outputs/mapping/release/mapping.txt
+# Builds one of the two files into $WORK. The second run repackages what the first compiled.
+build() {
+    echo "release: building $1 from $TAG ($(git rev-parse --short HEAD)) with R8"
+    ./gradlew --no-daemon --no-configuration-cache --no-build-cache --console=plain -q :app:assembleRelease "-Proastbook.abis=$2"
+    cp app/build/outputs/apk/release/app-release.apk "$WORK/$1"
+}
+build "$ARM_APK" "$ARM_ABIS"
+build "$INTEL_APK" "$INTEL_ABIS"
 unset ROASTBOOK_KEYSTORE_STOREPASSWORD ROASTBOOK_KEYSTORE_KEYPASSWORD
 
-BUILT_APK=app/build/outputs/apk/release/app-release.apk
-BUILT_MAPPING=app/build/outputs/mapping/release/mapping.txt
-verify "$BUILT_APK" || die "verification FAILED; dist/ left as it was"
-# The commit inside the APK must be the tag's, so anyone can check out the exact source.
 COMMIT="$(git rev-parse HEAD)"
-VCS_INFO="$(unzip -p "$BUILT_APK" META-INF/version-control-info.textproto 2>/dev/null || true)"
-grep -q "revision: \"$COMMIT\"" <<<"$VCS_INFO" \
-    || die "the APK does not record the tag's commit $COMMIT; dist/ left as it was"
+check_built() {
+    echo "== $1"
+    verify "$WORK/$1" || die "verification of $1 FAILED; dist/ left as it was"
+    [[ "$(abis "$WORK/$1")" == "$2" ]] || die "$1 holds native code for $(abis "$WORK/$1"), not $2; dist/ left as it was"
+    # The commit inside the APK must be the tag's, so anyone can check out the exact source.
+    local vcs
+    vcs="$(unzip -p "$WORK/$1" META-INF/version-control-info.textproto 2>/dev/null || true)"
+    grep -q "revision: \"$COMMIT\"" <<<"$vcs" || die "$1 does not record the tag's commit $COMMIT; dist/ left as it was"
+}
+check_built "$ARM_APK" "$ARM_ABIS"
+check_built "$INTEL_APK" "$INTEL_ABIS"
+# One app in two files: the same manifest (so the same versionCode), code and resources.
+[[ -n "$(contents "$WORK/$ARM_APK")" && "$(contents "$WORK/$ARM_APK")" == "$(contents "$WORK/$INTEL_APK")" ]] \
+    || die "the two APKs differ in more than their native code; dist/ left as it was"
+echo "release: the two APKs differ only in their native code"
 # Each R8 build renames differently, so only this build's mapping can retrace its stack traces.
 [[ -s "$BUILT_MAPPING" ]] || die "R8 wrote no mapping at $BUILT_MAPPING; dist/ left as it was"
 
@@ -282,13 +319,12 @@ check_tag
     || die "tag $TAG moved during the build (it was $BUILT_OBJECT, now $TAG_OBJECT); dist/ left as it was"
 
 mkdir -p "$REPO/dist"
-APK="roastbook-$VERSION.apk"
 MAPPING="roastbook-$VERSION-mapping.txt"
-cp "$BUILT_APK" "$REPO/dist/$APK"
+cp "$WORK/$ARM_APK" "$WORK/$INTEL_APK" "$REPO/dist/"
 cp "$BUILT_MAPPING" "$REPO/dist/$MAPPING"
 cd "$REPO/dist"
-if command -v sha256sum >/dev/null; then sha256sum "$APK" > SHA256SUMS; else shasum -a 256 "$APK" > SHA256SUMS; fi
+if command -v sha256sum >/dev/null; then sha256sum "$ARM_APK" "$INTEL_APK" > SHA256SUMS; else shasum -a 256 "$ARM_APK" "$INTEL_APK" > SHA256SUMS; fi
 cat SHA256SUMS
-ls -l "$APK" | awk '{printf "%s  %.1f MB\n", $NF, $5/1048576}'
-echo "release: wrote dist/$APK, dist/SHA256SUMS and dist/$MAPPING (keep the mapping; do not publish it)."
+ls -l "$ARM_APK" "$INTEL_APK" | awk '{printf "%s  %.1f MB\n", $NF, $5/1048576}'
+echo "release: wrote dist/$ARM_APK, dist/$INTEL_APK, dist/SHA256SUMS and dist/$MAPPING (keep the mapping; do not publish it)."
 echo "release: certificate SHA-256: $EXPECTED_CERT"

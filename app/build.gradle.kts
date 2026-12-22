@@ -59,6 +59,14 @@ android {
         }
     }
 
+    // The processor types whose native code goes into the APK: -Proastbook.abis=arm64-v8a,armeabi-v7a.
+    // Without it a build carries all of them and runs anywhere. A release is two files, each with
+    // only the code its devices run, because native code is most of the download; scripts/release.sh
+    // names the sets. Both files carry the same versionCode, so either installs over the other.
+    providers.gradleProperty("roastbook.abis").orNull?.let { abis ->
+        defaultConfig.ndk.abiFilters += abis.split(',').map(String::trim).filter(String::isNotEmpty)
+    }
+
     val releaseKeystorePresent = signingConfigs.getByName("release").storeFile != null
     val allowDebugSigning = providers.gradleProperty("allowDebugSigning").orNull == "true"
 

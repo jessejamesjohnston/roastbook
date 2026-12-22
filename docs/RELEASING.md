@@ -1,8 +1,31 @@
 # Releasing Roastbook
 
-Roastbook is released as a signed APK on GitHub. Every release is built from a clean checkout of
+Roastbook is released as two signed APKs on GitHub, one per family of processors (below). Every
+release is built from a clean checkout of
 its tag and signed on the maintainer's machine with the app's release key, by
 `scripts/release.sh`. CI never sees the key and never builds a release; it builds and tests only.
+
+## The two files
+
+Native code is most of the download, so each file carries only what its devices run:
+
+| File | For | Native code |
+|---|---|---|
+| `roastbook-X.Y.Z-arm64-v8a.apk` | Phones, tablets and every other ARM device | `arm64-v8a` and `armeabi-v7a` |
+| `roastbook-X.Y.Z-x86_64.apk` | Googlebooks and Chromebooks with an Intel or AMD processor | `x86_64` |
+
+- **The names.** They carry Android's own names for the processors, because that is how updaters
+  such as Obtainium choose among several APKs. A file without one would be offered to every device.
+- **One `versionCode`.** Both files have the same one, so either installs over the other, and a
+  person who took the wrong file only has to install the right one. It rises by one per release, as
+  it always has. (Giving each file its own number would make the lower one a downgrade, which Android
+  refuses.)
+- **The wrong file is harmless.** A phone refuses the Intel file and keeps the copy it has. An Intel
+  device installs the ARM file and runs it through Android's translation, with slower reading.
+- **32-bit ARM stays in the ARM file** (7 MB of it). Without it, a 32-bit phone running an earlier
+  release would be told about a version it could not install.
+- **Your own builds.** `./gradlew :app:assembleRelease` alone makes one APK with every processor
+  type; `-Proastbook.abis=arm64-v8a` limits it.
 
 ## The release key
 
@@ -128,7 +151,8 @@ is used whatever the key's alias; if yours holds several, name one with
      for your own builds).
 
    It prints the key and the principal that signed. It then fetches the tag's commit into a
-   temporary directory, builds `:app:assembleRelease` with R8 there, and verifies the APK:
+   temporary directory, builds `:app:assembleRelease` with R8 there once for each file, and
+   verifies both:
    - `apksigner verify` passes (an APK modified after signing fails here), the certificate
      SHA-256 equals the expected one, and the certificate is not a debug certificate;
    - the commit the Android Gradle Plugin records in `META-INF/version-control-info.textproto`
@@ -136,10 +160,13 @@ is used whatever the key's alias; if yours holds several, name one with
    - 16 KB page sizes: `zipalign -c -P 16 -v 4` (build-tools 35 or newer), and every 64-bit
      `.so` has ELF LOAD alignment of at least `0x4000`.
 
+   It also checks that each file holds exactly its own processor types, and that the two are the
+   same in everything but native code.
+
    Last, it runs the tag check again and requires the same tag object, so a tag moved or
-   replaced during the build is refused. Only then does it write `dist/roastbook-X.Y.Z.apk`,
-   `dist/SHA256SUMS` and `dist/roastbook-X.Y.Z-mapping.txt`. `scripts/release.sh --verify <apk>` runs the checks on any
-   APK. Both need `ANDROID_HOME` (or `ANDROID_SDK_ROOT`) with build-tools 35 or newer, and
+   replaced during the build is refused. Only then does it write the two APKs to `dist/`, with
+   `dist/SHA256SUMS` for both and one `dist/roastbook-X.Y.Z-mapping.txt`.
+   `scripts/release.sh --verify <apk>` runs the checks on any APK. Both need `ANDROID_HOME` (or `ANDROID_SDK_ROOT`) with build-tools 35 or newer, and
    `unzip`. The ELF check needs `readelf` (binutils, or `llvm-readelf` on the `PATH` or in the
    SDK's NDK): a build stops without it, and `--verify` skips that one check and says so in its
    last line.
@@ -151,22 +178,29 @@ is used whatever the key's alias; if yours holds several, name one with
    `retrace` from the SDK's command-line tools:
    `retrace dist/roastbook-X.Y.Z-mapping.txt stacktrace.txt`. It is not a release asset: it
    would only help someone read the obfuscated code.
-7. **Walk the release build.** Install the APK on an emulator with no debug build of Roastbook
+7. **Walk the release build.** Install the APK for its processor on an emulator with no debug build of Roastbook
    (a tablet image with 16 KB pages exercises the most) and walk: intro, add a bag, rating,
    search, Settings, Back up now, Restore from that zip, About, Open-source notices, Check for
    updates. R8 runs in release builds only, so this walk is what catches a class it stripped
    (ML Kit's component registrars were stripped once; `proguard-rules.pro` keeps them now).
    Watch logcat for `ComponentDiscovery`, `FATAL EXCEPTION`, `ClassNotFound` and
    `NoSuchMethod`.
-8. **Publish.** Create the release as a draft from the tag, attach the APK and `SHA256SUMS`
-   (never the mapping file), paste the changelog section and the certificate SHA-256 into the
-   notes, then publish. Give the certificate in both forms, the colon form above and the
+8. **Publish.** Create the release as a draft from the tag, attach both APKs and `SHA256SUMS`
+   (never the mapping file), and paste the changelog section and the certificate SHA-256 into the
+   notes, then publish. The notes open with which file to take, since the app's update check and
+   the README both lead to this page:
+
+   > **Which file?** Phones and tablets: `roastbook-X.Y.Z-arm64-v8a.apk`. A Googlebook or
+   > Chromebook with an Intel or AMD processor: `roastbook-X.Y.Z-x86_64.apk`. Either installs over
+   > the version you have.
+
+   Give the certificate in both forms, the colon form above and the
    lowercase form `apksigner verify --print-certs` prints, and name
-   `scripts/release.sh --verify roastbook-X.Y.Z.apk` as the easy check:
+   `scripts/release.sh --verify <the file>` as the easy check:
 
    ```sh
-   gh release create vX.Y.Z dist/roastbook-X.Y.Z.apk dist/SHA256SUMS --draft \
-     --title "Roastbook X.Y.Z" --notes-file <notes.md>
+   gh release create vX.Y.Z dist/roastbook-X.Y.Z-arm64-v8a.apk dist/roastbook-X.Y.Z-x86_64.apk \
+     dist/SHA256SUMS --draft --title "Roastbook X.Y.Z" --notes-file <notes.md>
    gh release edit vX.Y.Z --draft=false
    ```
 
@@ -191,8 +225,9 @@ OpenPGP-signed tag (gpg is never run), a key the file does not list, a listed ke
 pinned one, a signed tag object made for another name, a tag moved during the build, a tag
 signed by an unlisted key while git config points `gpg.ssh.program` at a verifier that calls
 everything good, and a branch named like the tag (refused before any build) are each
-refused with their own message and leave `dist/` unwritten. It needs git, ssh-keygen, gpg,
-keytool and python3, works in a temporary directory with its own HOME (your keys, keyring and git
+refused with their own message and leave `dist/` unwritten. So are two builds that differ in more
+than native code, and a file holding the wrong processor types. It needs git, ssh-keygen, gpg,
+keytool, python3 and unzip, works in a temporary directory with its own HOME (your keys, keyring and git
 settings are never read), and exits non-zero if any case gives the wrong result. The Gradle gate
 does not run it; run it after any change to `scripts/release.sh`:
 
