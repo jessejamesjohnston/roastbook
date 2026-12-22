@@ -3,6 +3,7 @@ package dev.roastbook.app.ui.nav
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Looper
+import androidx.activity.BackEventCompat
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
@@ -373,6 +374,70 @@ class NavHostTest {
         compose.onNodeWithContentDescription(str(R.string.insights_title)).performClick()
         compose.waitForIdle()
         waitForText(str(R.string.insights_no_favorite_title))
+    }
+
+    // Which way pages move
+
+    private fun left(text: String): Float? = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().firstOrNull()?.positionInRoot?.x
+
+    /** Runs [change] frame by frame; returns how far each title stood from its resting place, where it stood off it. */
+    private fun offsets(vararg rest: Pair<String, Float>, change: () -> Unit): Map<String, List<Float>> {
+        compose.mainClock.autoAdvance = false
+        val seen = rest.associate { it.first to mutableListOf<Float>() }
+        change()
+        repeat(30) {
+            shadowOf(Looper.getMainLooper()).idle()
+            compose.mainClock.advanceTimeByFrame()
+            for ((text, x) in rest) left(text)?.let { if (kotlin.math.abs(it - x) > 0.5f) seen.getValue(text) += it - x }
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        return seen
+    }
+
+    @Test fun pagesOpenOneWayAndGoBackTheOther() {
+        insert("a", "Harbor Fog")
+        host()
+        waitForText("Harbor Fog")
+        val journal = str(R.string.app_name)
+        val insights = str(R.string.insights_title)
+        val journalRest = left(journal)!!
+        compose.onNodeWithContentDescription(insights).performClick()
+        waitForText(insights)
+        val insightsRest = left(insights)!!
+        fun moves(change: () -> Unit) = offsets(journal to journalRest, insights to insightsRest, change = change)
+
+        val back = moves { back() }
+        assertTrue("the journal comes in from the left: $back", back.getValue(journal).let { it.isNotEmpty() && it.all { x -> x < 0 } })
+        assertTrue("Insights leaves to the right: $back", back.getValue(insights).let { it.isNotEmpty() && it.all { x -> x > 0 } })
+
+        val open = moves { compose.onNodeWithContentDescription(insights).performClick() }
+        assertTrue("Insights comes in from the right: $open", open.getValue(insights).let { it.isNotEmpty() && it.all { x -> x > 0 } })
+        assertTrue("the journal leaves to the left: $open", open.getValue(journal).let { it.isNotEmpty() && it.all { x -> x < 0 } })
+    }
+
+    @Test fun aBackGestureDragsThePageTheWayTheFingerGoes() {
+        insert("a", "Harbor Fog")
+        host()
+        waitForText("Harbor Fog")
+        val journal = str(R.string.app_name)
+        val insights = str(R.string.insights_title)
+        val journalRest = left(journal)!!
+        compose.onNodeWithContentDescription(insights).performClick()
+        waitForText(insights)
+        val rest = left(insights)!!
+        val dispatcher = compose.activity.onBackPressedDispatcher
+        for ((edge, sign) in listOf(BackEventCompat.EDGE_LEFT to 1, BackEventCompat.EDGE_RIGHT to -1)) {
+            compose.runOnUiThread {
+                dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 400f, 0f, edge))
+                dispatcher.dispatchOnBackProgressed(BackEventCompat(100f, 400f, 0.5f, edge))
+            }
+            waitFor { kotlin.math.abs(left(insights)!! - rest) > 20f }
+            assertTrue("edge $edge moved ${left(insights)!! - rest}", (left(insights)!! - rest) * sign > 0)
+            assertEquals("the page under it is still", journalRest, left(journal)!!, 0.5f)
+            compose.runOnUiThread { dispatcher.dispatchOnBackCancelled() }
+            waitFor { left(insights) == rest }
+        }
     }
 
     /** Two taps before the page has gone: a page on its way out still takes them. */

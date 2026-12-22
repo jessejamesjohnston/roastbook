@@ -66,8 +66,13 @@ CERT_HEX="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
 # The colon form keytool prints, which the script takes.
 CERT_COLONS="$(tr 'a-f' 'A-F' <<<"$CERT_HEX" | sed 's/../&:/g; s/:$//')"
 SDK="$WORK/sdk"; BT="$SDK/build-tools/99.0.0"; mkdir -p "$BT"
+# Given TEST_BAD_SIGNATURE, it fails the APK of that name, as apksigner does one changed after signing.
 cat > "$BT/apksigner" <<EOF
 #!/bin/sh
+for apk; do :; done
+if [ -n "\${TEST_BAD_SIGNATURE:-}" ] && [ "\${apk##*/}" = "\$TEST_BAD_SIGNATURE" ]; then
+    echo "DOES NOT VERIFY"; echo "ERROR: the digest does not match"; exit 1
+fi
 echo "Verifies"
 echo "Verified using v2 scheme (APK Signature Scheme v2): true"
 echo "Signer #1 certificate DN: CN=Throwaway"
@@ -256,6 +261,10 @@ retag; g tag -s "$TAG" -m "$APP $VERSION" "$COMMIT_A"
 run_case "the two builds' code differs" refuse "differ in more than their native code" "${PREFIX}_TAG_KEY=$OWNER_FP" TEST_DIFFER=1
 # 18. A file holding the wrong processor types.
 run_case "native code for other processors" refuse "holds native code for x86_64, not arm64-v8a,armeabi-v7a" "${PREFIX}_TAG_KEY=$OWNER_FP" TEST_ABIS=x86_64
+# 19, 20. Each file has to pass on its own: one good file never carries the other.
+for bad in arm64-v8a x86_64; do
+    run_case "the $bad file fails its signature check" refuse "verification of $APP-$VERSION-$bad.apk FAILED" "${PREFIX}_TAG_KEY=$OWNER_FP" "TEST_BAD_SIGNATURE=$APP-$VERSION-$bad.apk"
+done
 
 echo "Release-tag check, $(basename "$SCRIPT") ($SCRIPT):"
 printf '%s\n' "${ROWS[@]}"

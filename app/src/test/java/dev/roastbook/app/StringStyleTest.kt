@@ -174,7 +174,6 @@ class StringStyleTest {
         if (problems.isNotEmpty()) fail("Strings that break the wording rules:\n" + problems.joinToString("\n"))
     }
 
-    /** The updates row and its message bar read word for word as in every Merriment Labs app. */
     /** The app calls itself Roastbook: a reader never has to ask who "we" are. */
     @Test fun noStringSaysWe() {
         val we = Regex("""\b(we|our|ours|us)\b""", RegexOption.IGNORE_CASE)
@@ -189,6 +188,7 @@ class StringStyleTest {
         assertEquals(emptyList<String>(), found)
     }
 
+    /** The updates row and its message bar read word for word as in every Merriment Labs app. */
     @Test fun theUpdateStringsAreTheHouseWords() {
         val byName = allEntries().associate { it.name to it.text }
         val house = mapOf(
