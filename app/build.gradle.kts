@@ -64,6 +64,9 @@ android {
     // only the code its devices run, because native code is most of the download; scripts/release.sh
     // names the sets. Both files carry the same versionCode, so either installs over the other.
     providers.gradleProperty("roastbook.abis").orNull?.let { abis ->
+        // Lint asks for x86 here; it can't see that the set comes from the command line, and the
+        // release's other file is the Intel one.
+        //noinspection ChromeOsAbiSupport
         defaultConfig.ndk.abiFilters += abis.split(',').map(String::trim).filter(String::isNotEmpty)
     }
 
