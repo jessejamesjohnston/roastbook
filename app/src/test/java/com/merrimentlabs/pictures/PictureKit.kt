@@ -67,6 +67,9 @@ enum class PictureWindow(val label: String, val widthDp: Int, val heightDp: Int,
     /** The size the apps ask for on a laptop (1040 x 700 dp), less a 40 dp caption bar. */
     LAPTOP("laptop", 1040, 660, 240),
 
+    /** The smallest window a laptop lets the apps have (320 x 320 dp), less its caption bar. */
+    SMALLEST("smallest", 320, 280, 240),
+
     /** The shapes and sharpness of the README's own pictures: these are also its source. */
     README_PHONE("readme-phone", 360, 720, 480),
     README_TABLET("readme-tablet", 1280, 720, 320),

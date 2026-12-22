@@ -1,6 +1,7 @@
 package dev.roastbook.app.ui.insights
 
 import dev.roastbook.app.data.db.RatedCoffee
+import kotlin.math.roundToInt
 
 /** What Insights compares coffees by. */
 enum class Trait(val read: (RatedCoffee) -> String?) {
@@ -48,10 +49,11 @@ data class Insights(
             val favorite = breakdowns
                 // A trait with one value has nothing to be better than.
                 .filter { it.averages.size + it.ratedOnce.size > 1 }
-                // Only the outright best of its own card: the sentence above the cards must agree with them.
+                // Only the outright best of its own card, as the card shows it (to one decimal): the
+                // sentence above the cards must agree with them.
                 .mapNotNull { b ->
-                    val best = b.averages.maxOfOrNull { it.average }
-                    b.averages.singleOrNull { it.average == best }?.let { Favorite(b.trait, it) }
+                    val best = b.averages.maxOfOrNull { it.average.tenths() }
+                    b.averages.singleOrNull { it.average.tenths() == best }?.takeUnless { b.namesItTwice(it) }?.let { Favorite(b.trait, it) }
                 }
                 .filter { it.value.count >= FAVORITE_COFFEES && it.value.average - overall >= FAVORITE_LEAD }
                 .maxWithOrNull(compareBy({ it.value.average }, { it.value.count }))
@@ -81,6 +83,14 @@ data class Insights(
             val words = value.label.lowercase().split(Regex("[^a-z]+")).filter { it.isNotEmpty() && it != "roast" }.sorted()
             return ROASTS.indexOfFirst { it.split(' ').sorted() == words }.let { if (it >= 0) it else ROASTS.size }
         }
+
+        /** "Light" and "Light roast" are two rows, since the journal's filter tells them apart, but one phrase in a sentence. */
+        private fun Breakdown.namesItTwice(value: TraitAverage): Boolean {
+            if (trait != Trait.ROAST_LEVEL || roastRank(value) == ROASTS.size) return false
+            return (averages.map { it.label } + ratedOnce).count { roastRank(TraitAverage(it, 0f, 0)) == roastRank(value) } > 1
+        }
+
+        private fun Float.tenths(): Int = (this * 10).roundToInt()
 
         private fun List<RatedCoffee>.mean(): Float = (sumOf { it.overall.toDouble() } / size).toFloat()
     }

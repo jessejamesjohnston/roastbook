@@ -230,6 +230,8 @@ class HistoryScreenTest {
         assertEquals(1, adds)
     }
 
+    // Native graphics: the default renderer measures text about one pixel a letter, and nothing would be squeezed.
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "w360dp-h740dp")
     @Test fun aLongRoasterNameLeavesClearInReach() {
         insert("a") { copy(roaster = "The Very Long Named Coffee Roasting Company of the Harbor", coffeeName = "Harbor Fog", extractionSource = ExtractionSource.OCR) }

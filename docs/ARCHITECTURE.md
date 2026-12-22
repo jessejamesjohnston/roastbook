@@ -294,11 +294,12 @@ coffees is one pane at every size.
 `Insights.from` turns the rated coffees into averages by country, process,
 roaster and roast level. It is a pure function over one query, computed when the
 screen opens and again when a rating changes; nothing is stored. Spellings that
-differ only in case or in the spaces around them are one value, the rule the
-journal's filters follow too. A value needs two coffees for an
-average, and three with a clear lead over the overall average to be named the
-favorite. Choosing a value hands the journal a filter through `PendingActions`,
-the way a reminder hands it a coffee to rate.
+differ only in the case of A to Z or in the spaces around them are one value, the
+rule the journal's filters follow too. A value needs two rated coffees for an
+average. To be named the favorite it needs three, a clear lead over the overall
+average, and the best score on its own card as the card shows it. Choosing a value
+hands the journal a filter through `PendingActions`, the way a reminder hands it a
+coffee to rate.
 
 ## Appearance
 

@@ -84,7 +84,7 @@ internal fun HistoryDestination(
         LaunchedEffect(open, present) {
             if (PaneRules.keepSelection(present)) return@LaunchedEffect
             if (sessions.forCoffee(open) != null) sessions.clear()
-            if (selection.id == open) selection.id = null
+            if (selection.id == open) selection.clear()
         }
     }
     ListDetailPanes(
@@ -106,7 +106,7 @@ internal fun HistoryDestination(
             if (shown == null) Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {}
             else key(shown) {
                 DetailScreen(
-                    id = shown, editRating = selection.editRating, inPane = true, onBack = { selection.id = null },
+                    id = shown, editRating = selection.editRating, inPane = true, onBack = { selection.clear() },
                     layoutSwitched = layoutSwitched, onRatingRequestTaken = { selection.editRating = false },
                 )
             }
@@ -136,7 +136,7 @@ internal fun PaneHandOffEffect(twoPane: Boolean, nav: NavHostController, session
                 sessions.handingOver = true
                 nav.navigate(Detail(id))
             }
-            selection.id = null
+            selection.clear()
         }
     }
 }

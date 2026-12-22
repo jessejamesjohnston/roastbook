@@ -61,7 +61,14 @@ class InsightsTest {
         val ethiopia = List(3) { coffee(4.6f, "Ethiopia") }
         assertEquals("Ethiopia", Insights.from(low + ethiopia)!!.favorite?.value?.label)
         assertNull("Kenya leads the card on two coffees", Insights.from(low + ethiopia + List(2) { coffee(5f, "Kenya") })!!.favorite)
+        assertNull("both show 4.6", Insights.from(low + ethiopia + List(3) { coffee(4.56f, "Kenya") })!!.favorite)
         assertNull("a tie has no best", Insights.from(low + ethiopia + List(3) { coffee(4.6f, "Kenya") })!!.favorite)
+    }
+
+    @Test fun aRoastSpelledTwoWaysIsNeverCalledTheFavorite() {
+        val i = Insights.from(List(3) { coffee(4.8f, roast = "Light roast") } + List(5) { coffee(3f, roast = "Light") })!!
+        assertEquals(2, i.of(Trait.ROAST_LEVEL).averages.size)
+        assertNull("light roasts are both the best and the worst here", i.favorite)
     }
 
     @Test fun lettersOutsideEnglishKeepTheirCaseAsTheJournalsFilterDoes() {
