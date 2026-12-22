@@ -158,6 +158,6 @@ fun SwitchRow(title: String, hint: String?, checked: Boolean, enabled: Boolean =
  */
 @Composable
 fun SectionLabel(text: String) {
-    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.tertiary,
+    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.tertiary,
         modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 20.dp, bottom = 8.dp).semantics { heading() })
 }

@@ -133,7 +133,7 @@
     <string name="about_contact">Contact</string>
     <string name="about_contact_address" translatable="false">hello@merrimentlabs.com</string>
     <string name="about_contact_no_app">No email app on this device. Write to hello@merrimentlabs.com from any device.</string>
-    <string name="about_privacy_hint">No account and no ads. Your coffees stay on this device and in the backups you choose. Roastbook sends bag photos to Google only if you add your own Gemini key.</string>
+    <string name="about_privacy_hint">Your coffees stay on this device and in the backups you choose, unless you add your own Gemini key</string>
     <string name="about_licenses_hint">The open-source software Roastbook is built with</string>
     <string name="about_no_browser">No browser on this device can open %1$s</string>
     <string name="support_url" translatable="false">https://merrimentlabs.com/support/roastbook</string>
@@ -169,7 +169,7 @@
     <string name="history_search_hint">Search coffees, roasters, notes</string>
     <string name="history_empty_title">Nothing in the book yet</string>
     <string name="history_no_matches">No coffees match. Clear the filter or try another search.</string>
-    <string name="history_empty_subtitle">Open a bag and take two photos. We\'ll do the reading.</string>
+    <string name="history_empty_subtitle">Open a bag and take two photos. Roastbook does the reading.</string>
     <string name="history_filters">Filters</string>
     <string name="history_settings">Settings</string>
     <string name="filter_title">Show only</string>
@@ -180,6 +180,10 @@
     <string name="sort_descending">Newest first</string>
     <string name="sort_value_ascending">Lowest first</string>
     <string name="sort_value_descending">Highest first</string>
+    <!-- Spoken by a screen reader for the chosen sort: "Selected, Newest first". -->
+    <string name="sort_selected">Selected, %1$s</string>
+    <!-- What pressing it again does, spoken as "double-tap to reverse the order". -->
+    <string name="sort_reverse">reverse the order</string>
     <string name="sort_recent">Recent</string>
     <string name="sort_overall">Overall</string>
     <string name="sort_aroma">Aroma</string>

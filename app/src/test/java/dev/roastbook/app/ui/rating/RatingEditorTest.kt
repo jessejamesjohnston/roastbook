@@ -102,10 +102,10 @@ class RatingEditorTest {
 
     @Test fun theOverallScoreAppearsOnceAromaFlavorAndFinishAreIn() {
         show()
-        compose.onNodeWithText("–").assertExists()
+        compose.onNodeWithText(text(R.string.rate_state_unset)).assertExists()
         row(R.string.sort_aroma).setTo(4f)
         row(R.string.sort_flavor).setTo(5f)
-        compose.onNodeWithText("–").assertExists()
+        compose.onNodeWithText(text(R.string.rate_state_unset)).assertExists()
         row(R.string.sort_finish).setTo(4f)
         assertEquals(RatingDraft(aroma = 4, flavor = 5, finish = 4), draft)
         compose.onNodeWithText("%.1f".format(13f / 3)).assertExists()

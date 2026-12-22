@@ -175,6 +175,20 @@ class StringStyleTest {
     }
 
     /** The updates row and its message bar read word for word as in every Merriment Labs app. */
+    /** The app calls itself Roastbook: a reader never has to ask who "we" are. */
+    @Test fun noStringSaysWe() {
+        val we = Regex("""\b(we|our|ours|us)\b""", RegexOption.IGNORE_CASE)
+        assertEquals(emptyList<String>(), allEntries().filter { we.containsMatchIn(it.text) }.map { "${it.name}: ${it.text}" })
+    }
+
+    /** The wording rules read strings.xml, so a dash typed into a screen's own code would slip past them. */
+    @Test fun noScreenTypesADashItself() {
+        val ui = listOf(File("src/main"), File("app/src/main")).first { it.isDirectory }.resolve("java/dev/roastbook/app/ui")
+        val dash = Regex("\"[^\"\n]*[\u2013\u2014][^\"\n]*\"")
+        val found = ui.walkTopDown().filter { it.extension == "kt" }.flatMap { f -> dash.findAll(f.readText()).map { "${f.name}: ${it.value}" } }.toList()
+        assertEquals(emptyList<String>(), found)
+    }
+
     @Test fun theUpdateStringsAreTheHouseWords() {
         val byName = allEntries().associate { it.name to it.text }
         val house = mapOf(
@@ -242,7 +256,7 @@ class StringStyleTest {
             "Looking up...",
             "Your personal coffee journal",
             "Last backup %1\$s · %2\$s · %3\$s",
-            "Open a bag and take two photos. We'll do the reading.",
+            "Open a bag and take two photos. Roastbook does the reading.",
             "Model: Gemma 4 E2B by Google, Apache License 2.0",
             "Copyright © 2026 Jesse Johnston. Published by Merriment Labs.",
             "Rate aroma, flavor, and finish to save",

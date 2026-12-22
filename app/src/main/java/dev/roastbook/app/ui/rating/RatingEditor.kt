@@ -111,7 +111,13 @@ fun RatingEditor(
         afterScores()
         if (!embedded) Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.rate_overall), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            Text(draft.overall?.let { English.score(it) } ?: "–", style = RatingStyle)
+            val overall = draft.overall
+            if (overall != null) Text(English.score(overall), style = RatingStyle)
+            // As tall as the score that takes its place, so the sheet doesn't move when it does.
+            else Text(
+                stringResource(R.string.rate_state_unset), color = secondary,
+                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = RatingStyle.lineHeight),
+            )
         }
         if (showProfile) {
             Spacer(Modifier.height(10.dp))
