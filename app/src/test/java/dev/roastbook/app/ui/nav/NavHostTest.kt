@@ -163,8 +163,9 @@ class NavHostTest {
         host(showOnboarding = true)
         waitForText(str(R.string.onboarding_1_title))
         compose.onNodeWithText(str(R.string.onboarding_skip)).performClick()
-        waitFor { onHistory() }
-        compose.onNodeWithText(str(R.string.history_empty_title)).assertExists()
+        // The add button is there before the journal has been read; the empty title comes with the answer.
+        waitForText(str(R.string.history_empty_title))
+        assertEquals(true, onHistory())
         compose.onNodeWithText(str(R.string.onboarding_1_title)).assertDoesNotExist()
     }
 
