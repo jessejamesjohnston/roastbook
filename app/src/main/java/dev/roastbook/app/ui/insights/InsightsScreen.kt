@@ -49,7 +49,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.roastbook.app.R
 import dev.roastbook.app.ui.components.focusRing
 import dev.roastbook.app.ui.settings.SectionLabel
@@ -65,7 +64,7 @@ import dev.roastbook.app.util.englishString
  * shares it, the ones still to rate included ([onShowCoffees]).
  */
 @Composable
-fun InsightsScreen(onBack: () -> Unit, onShowCoffees: () -> Unit, vm: InsightsViewModel = hiltViewModel()) {
+fun InsightsScreen(onBack: () -> Unit, onShowCoffees: () -> Unit, vm: InsightsViewModel) {
     val state by vm.state.collectAsState()
     InsightsPage(state, onBack) { trait, value -> vm.show(trait, value); onShowCoffees() }
 }

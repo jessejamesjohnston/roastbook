@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -74,15 +76,35 @@ class HistoryViewModel @Inject constructor(
     val sort = MutableStateFlow(HistorySort.RECENT)
     val descending = MutableStateFlow(true)
     val filter = MutableStateFlow(HistoryFilter())
-    // A filter chosen on Insights. After the declaration above: a choice made before this ViewModel
+    /** How many times a filter came from Insights: each one starts the list again from its top. */
+    val listStarts = MutableStateFlow(0)
+    /** The last filter that came from Insights (see [newestShown]). */
+    private var chosenOnInsights: HistoryFilter? = null
+    // A filter chosen on Insights. After the declarations above: a choice made before this ViewModel
     // existed (the app was restored on Insights) is taken at once, while this is still being built.
     init {
         viewModelScope.launch {
-            pending.journalFilter.collect { chosen -> if (chosen != null) { pending.journalFilter.value = null; filter.value = chosen } }
+            pending.journalFilter.collect { chosen ->
+                if (chosen != null) {
+                    pending.journalFilter.value = null
+                    chosenOnInsights = chosen
+                    filter.value = chosen
+                    listStarts.update { it + 1 }
+                }
+            }
         }
     }
 
-    val rows: Flow<PagingData<CoffeeRow>> = combine(sort, descending, filter.debounce(150)) { s, d, f -> Triple(s, d, f) }
+    /**
+     * The filter as the list follows it. Only typing waits for a pause: a choice applies at once, so a
+     * list arrives already filtered instead of changing after it is on screen.
+     */
+    private val settledFilter: Flow<HistoryFilter> = flow {
+        var last = filter.value
+        emitAll(filter.debounce { f -> (if (f != last && f.copy(search = last.search) == last) TYPING_PAUSE_MS else 0L).also { last = f } })
+    }
+
+    val rows: Flow<PagingData<CoffeeRow>> = combine(sort, descending, settledFilter) { s, d, f -> Triple(s, d, f) }
         .flatMapLatest { (s, d, f) -> repo.history(s, f, d) }
         .cachedIn(viewModelScope)
 
@@ -92,13 +114,24 @@ class HistoryViewModel @Inject constructor(
     val count: StateFlow<Int> = repo.count().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
     /** Whether the journal has no coffees at all; null until that is known. */
     val empty: StateFlow<Boolean?> = repo.count().map { it == 0 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    /** A coffee to open beside the list, and the filter it is the newest for. */
+    data class Newest(val filter: HistoryFilter, val id: String?)
+
     /**
      * What a wide window shows until a coffee is chosen: the newest one in the list as it is filtered,
-     * or the newest of all while nothing matches.
+     * or the newest of all while nothing matches. Null until the first is known.
      */
-    val newestId: StateFlow<String?> = filter.debounce(150)
-        .flatMapLatest { f -> combine(repo.newestId(f), repo.newestId()) { matching, any -> matching ?: any } }
+    val newest: StateFlow<Newest?> = settledFilter
+        .flatMapLatest { f -> combine(repo.newestId(f), repo.newestId()) { matching, any -> Newest(f, matching ?: any) } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    /**
+     * The coffee of [newest] to show now. None for the moment a filter that came from Insights takes
+     * to be looked up: the journal is only just arriving, and the coffee it had open before would
+     * flash by first. A filter changed on the journal itself keeps the page until the next is known.
+     */
+    fun newestShown(newest: Newest?, filter: HistoryFilter): String? =
+        newest?.id?.takeUnless { filter == chosenOnInsights && newest.filter != filter }
     val unrated: StateFlow<Int> = repo.unratedCount().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     /** The backup banner: absent while the book is empty, otherwise "backups are off", "no folder" or "stale for N days". */
@@ -161,5 +194,6 @@ class HistoryViewModel @Inject constructor(
     private companion object {
         const val KEY_TRIED = "triedSheetFor"
         const val KEY_RATING = "ratingTarget"
+        const val TYPING_PAUSE_MS = 150L
     }
 }

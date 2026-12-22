@@ -1,8 +1,8 @@
 package dev.roastbook.app.ui.history
 
 import android.os.Looper
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.SavedStateHandle
+import dev.roastbook.app.data.prefs.preferencesStore
 import dev.roastbook.app.data.backup.BackupNudge
 import dev.roastbook.app.data.backup.BackupOff
 import dev.roastbook.app.data.backup.BackupPrefs
@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -39,7 +40,7 @@ import org.robolectric.annotation.Config
 class HistoryViewModelTest {
     private val g = TestGraph()
     private val pending = PendingActions()
-    private val backupPrefs = BackupPrefs(PreferenceDataStoreFactory.create { File(g.context.filesDir, "backup-${UUID.randomUUID()}.preferences_pb") })
+    private val backupPrefs = BackupPrefs(preferencesStore { File(g.context.filesDir, "backup-${UUID.randomUUID()}.preferences_pb") })
 
     @After fun tearDown() = g.close()
 
@@ -139,6 +140,37 @@ class HistoryViewModelTest {
         val vm = vm()
         assertEquals(chosen, vm.filter.value)
         assertNull("taken once", pending.journalFilter.value)
+    }
+
+    /**
+     * A choice reaches the list at once, so the journal opened from Insights arrives already filtered;
+     * only typing waits for a pause. The looper's clock stands still here unless the test moves it.
+     */
+    @Test fun aChoiceFiltersAtOnceAndTypingWaitsForAPause() = runBlocking {
+        g.insertCoffee("kenya", at = 1_000) { copy(coffeeName = "Harbor Fog", originCountry = "Kenya") }
+        g.insertCoffee("peru", at = 2_000) { copy(coffeeName = "Copper Kettle", originCountry = "Peru") }
+        val vm = vm()
+        val watching = CoroutineScope(Dispatchers.Main).launch { vm.newest.collect {} }
+        fun withoutTimePassing(ms: Long = 15_000, condition: () -> Boolean): Boolean {
+            val deadline = System.currentTimeMillis() + ms
+            while (System.currentTimeMillis() < deadline) {
+                shadowOf(Looper.getMainLooper()).idle()
+                if (condition()) return true
+                Thread.sleep(5)
+            }
+            return false
+        }
+        assertTrue(withoutTimePassing { vm.newest.value?.id == "peru" })
+        vm.setSearch("fog")
+        assertFalse("typing waits", withoutTimePassing(300) { vm.newest.value?.id == "kenya" })
+        eventually { vm.newest.value?.id == "kenya" }
+
+        pending.journalFilter.value = HistoryFilter(originCountry = "Peru")
+        assertEquals(HistoryFilter(originCountry = "Peru"), vm.filter.value)
+        assertNull("not the coffee it had open before", vm.newestShown(vm.newest.value, vm.filter.value))
+        assertTrue("a choice doesn't", withoutTimePassing { vm.newestShown(vm.newest.value, vm.filter.value) == "peru" })
+        assertEquals("the list starts from its top", 1, vm.listStarts.value)
+        watching.cancel()
     }
 
     @Test fun clearingFiltersKeepsTheSearchText() {

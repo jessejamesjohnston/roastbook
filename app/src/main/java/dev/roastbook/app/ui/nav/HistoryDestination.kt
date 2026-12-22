@@ -65,7 +65,9 @@ internal fun HistoryDestination(
         )
         return
     }
-    val newest by historyVm.newestId.collectAsState()
+    val latest by historyVm.newest.collectAsState()
+    val filter by historyVm.filter.collectAsState()
+    val newest = historyVm.newestShown(latest, filter)
     val shown = selection.id ?: newest
     // Editing the coffee that opened by itself picks it: the edit then travels with it when the
     // window changes, and a newer coffee never takes its place.

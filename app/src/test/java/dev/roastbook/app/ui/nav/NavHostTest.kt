@@ -15,6 +15,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -27,6 +30,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityOptionsCompat
@@ -45,6 +49,7 @@ import dev.roastbook.app.data.db.ExtractionSource
 import dev.roastbook.app.reminders.PendingActions
 import dev.roastbook.app.ui.detail.EditSession
 import dev.roastbook.app.ui.detail.EditSessions
+import dev.roastbook.app.ui.insights.InsightsViewModel
 import dev.roastbook.app.ui.theme.RoastbookTheme
 import java.io.File
 import java.time.Duration
@@ -56,6 +61,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -355,6 +361,73 @@ class NavHostTest {
         compose.onNodeWithContentDescription("Ethiopia", substring = true).performClick()
         waitForPageOf("Harbor Fog")
         waitGone("Copper Kettle")
+    }
+
+    // Quick taps, and where the list stands on return
+
+    @Test fun theAveragesAreReadyBeforeInsightsOpens() {
+        insert("a", "Harbor Fog") { copy(state = CoffeeState.RATED, originCountry = "Ethiopia", overall = 5f) }
+        host()
+        waitForText("Harbor Fog")
+        waitFor { ViewModelProvider(compose.activity)[InsightsViewModel::class.java].state.value?.insights?.rated == 1 }
+        compose.onNodeWithContentDescription(str(R.string.insights_title)).performClick()
+        compose.waitForIdle()
+        waitForText(str(R.string.insights_no_favorite_title))
+    }
+
+    /** Two taps before the page has gone: a page on its way out still takes them. */
+    private fun doubleTap(node: SemanticsNodeInteraction) {
+        val tap = node.fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        compose.runOnUiThread { tap(); tap() }
+    }
+
+    @Test fun aDoubleTapOpensAPageOnceAndADoubleTapOnItsArrowLeavesItOnce() {
+        insert("a", "Harbor Fog") { copy(state = CoffeeState.RATED, originCountry = "Ethiopia", overall = 5f) }
+        host()
+        waitForText("Harbor Fog")
+        for ((button, title) in listOf(R.string.insights_title to R.string.insights_title, R.string.history_settings to R.string.settings_title)) {
+            doubleTap(compose.onNodeWithContentDescription(str(button)))
+            waitForText(str(title))
+            back()
+            waitFor { onHistory() }
+            compose.onNodeWithText(str(title)).assertDoesNotExist()
+
+            compose.onNodeWithContentDescription(str(button)).performClick()
+            waitForText(str(title))
+            doubleTap(compose.onNodeWithContentDescription(str(R.string.detail_back)))
+            waitFor { onHistory() }
+            waitForText("Harbor Fog")
+        }
+        doubleTap(compose.onNodeWithText("Harbor Fog"))
+        waitFor { onDetailPage() }
+        back()
+        waitFor { onHistory() && !onDetailPage() }
+    }
+
+    @Test fun insightsReturnsToTheListWhereItWasAndAChoiceStartsItFromTheTop() {
+        repeat(20) { i -> insert("k$i", "Kenya $i") { copy(state = CoffeeState.RATED, originCountry = "Kenya", overall = 3f, loggedAt = 1_000L + i) } }
+        repeat(12) { i -> insert("e$i", "Ethiopia $i") { copy(state = CoffeeState.RATED, originCountry = "Ethiopia", overall = 5f, loggedAt = 100L + i) } }
+        host()
+        waitForText("Kenya 19")
+        fun titleTop() = compose.onNodeWithText(str(R.string.app_name)).fetchSemanticsNode().positionInRoot.y
+        val atRest = titleTop()
+        // As far as the header's buttons still show.
+        compose.onNodeWithText("Kenya 19").performTouchInput { down(center); moveBy(Offset(0f, -viewConfiguration.touchSlop - 10f), 100); moveBy(Offset(0f, 0f), 200); up() }
+        compose.waitForIdle()
+        val scrolled = titleTop()
+        assertTrue("$scrolled above $atRest", scrolled < atRest - 5f)
+
+        compose.onNodeWithContentDescription(str(R.string.insights_title)).performClick()
+        waitForText(str(R.string.insights_title))
+        back()
+        waitForText("Kenya 19")
+        assertEquals("Back finds the list where it was", scrolled, titleTop(), 0.5f)
+
+        compose.onNodeWithContentDescription(str(R.string.insights_title)).performClick()
+        waitFor { countDescribed(str(R.string.insights_row_description, "Ethiopia", "5.0", "12 rated")) > 0 }
+        compose.onNodeWithContentDescription("Ethiopia", substring = true).performClick()
+        waitForText("Ethiopia 11")
+        assertEquals("a choice shows its coffees from the top", atRest, titleTop(), 0.5f)
     }
 
     @Test fun backLeavesAtOnceWhenThePickedCoffeeIsTheNewest() {
