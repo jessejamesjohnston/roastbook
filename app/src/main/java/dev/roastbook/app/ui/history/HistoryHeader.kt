@@ -62,6 +62,7 @@ import dev.roastbook.app.data.db.HistoryFilter
 import dev.roastbook.app.data.db.HistorySort
 import dev.roastbook.app.data.db.SourceEntity
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 
 /**
  * The top of the journal list: the title with its counter (or, while filtered, the filter line),
@@ -169,25 +170,48 @@ private fun CounterOrFilterLine(filter: HistoryFilter, sources: List<SourceEntit
 /** The backup reminder above the list; tapping it opens Settings, where the fix is. */
 @Composable
 private fun BackupBanner(nudge: BackupNudge, onSettings: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.tertiaryContainer)
-            .focusRing(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { onSettings() }.padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            when (nudge) {
-                is BackupNudge.Off -> stringResource(R.string.banner_backup_off)
-                is BackupNudge.NoFolder,
-                is BackupNudge.NeverBackedUp -> stringResource(R.string.banner_no_folder)
-                is BackupNudge.Stale -> englishPlural(R.plurals.banner_no_backup, nudge.days)
-            },
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer,
-            modifier = Modifier.weight(1f),
-        )
-        // Nothing can back up while backups are off: the action is choosing a folder, in Settings.
-        val action = if (nudge is BackupNudge.Off) R.string.settings_choose_folder else R.string.banner_back_up
-        Text(stringResource(action), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onTertiaryContainer)
+    val frame = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.tertiaryContainer)
+        .focusRing(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { onSettings() }
+    // At large text sizes the two don't fit on one line, and a narrow sentence would break inside a word.
+    if (LocalDensity.current.fontScale >= 1.5f) {
+        Column(frame.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            BackupBannerText(nudge)
+            BackupBannerAction(nudge)
+        }
+    } else {
+        Row(
+            frame.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            BackupBannerText(nudge, Modifier.weight(1f))
+            BackupBannerAction(nudge)
+        }
     }
+}
+
+@Composable
+private fun BackupBannerText(nudge: BackupNudge, modifier: Modifier = Modifier) {
+    Text(
+        when (nudge) {
+            is BackupNudge.Off -> stringResource(R.string.banner_backup_off)
+            is BackupNudge.NoFolder,
+            is BackupNudge.NeverBackedUp -> stringResource(R.string.banner_no_folder)
+            is BackupNudge.Stale -> englishPlural(R.plurals.banner_no_backup, nudge.days)
+        },
+        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer, modifier = modifier,
+    )
+}
+
+/** Its own shape, so the sentence and the action never read as one line of text. The whole banner is the button. */
+@Composable
+private fun BackupBannerAction(nudge: BackupNudge) {
+    // Nothing can back up while backups are off: the action is choosing a folder, in Settings.
+    val action = if (nudge is BackupNudge.Off) R.string.settings_choose_folder else R.string.banner_back_up
+    Text(
+        stringResource(action), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onTertiaryContainer,
+        modifier = Modifier.background(MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    )
 }
 
 /** One chip per sort; tapping the selected chip again flips its direction. */

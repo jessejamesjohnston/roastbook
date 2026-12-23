@@ -204,7 +204,7 @@
         <item quantity="other">No backup in %1$d days</item>
     </plurals>
     <string name="banner_no_folder">Your coffees aren\'t backed up yet</string>
-    <string name="banner_backup_off">Backups are off. Choose a folder to turn them back on.</string>
+    <string name="banner_backup_off">Backups are off</string>
     <string name="settings_daily_backup">Back up daily</string>
     <string name="settings_daily_backup_hint">Backs up once a day in the background</string>
     <string name="settings_daily_backup_needs_folder">Choose a folder to turn this on</string>

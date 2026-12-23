@@ -39,6 +39,8 @@ All notable changes to Roastbook are recorded here. The format follows
 
 ### Fixed
 
+- The journal's "Backups are off" reminder is one line, with its Choose folder button set apart from
+  it. The sentence ran to a second line and into the button.
 - A quick double tap on a page's back arrow went back twice and left the app on an empty screen. It
   goes back once now, and a double tap on a button opens its page once.
 - A setting saved at the moment a screen opened could show its old value there until the next change.

@@ -25,6 +25,7 @@ import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import dev.roastbook.app.MainActivity
+import dev.roastbook.app.data.backup.BackupOff
 import dev.roastbook.app.data.backup.BackupPrefs
 import dev.roastbook.app.data.db.CoffeeDao
 import dev.roastbook.app.data.prefs.UserPrefs
@@ -87,6 +88,7 @@ class RoastbookPicturesTest(@Suppress("unused") private val file: String, privat
             context.contentResolver.takePersistableUriPermission(folder.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             backup.setFolder(folder)
             backup.recordSuccess(System.currentTimeMillis(), "roastbook.zip", 184_000, 12)
+            if (shot.state == "backups-off") backup.folderUnusable(folder, BackupOff.FOLDER_GONE)
         }
     }
 
@@ -109,6 +111,7 @@ class RoastbookPicturesTest(@Suppress("unused") private val file: String, privat
                 launch<MainActivity>()
                 waitForText("Nothing in the book yet")
             },
+            Shot("journal", "backups-off", Look.BRIEF + Look.LARGE_TEXT) { journal() },
             Shot("coffee", "open", Look.EVERY + FOLD) {
                 journal()
                 tap("Hills of Lumen")

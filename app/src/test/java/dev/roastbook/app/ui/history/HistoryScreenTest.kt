@@ -1,6 +1,7 @@
 package dev.roastbook.app.ui.history
 
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.hasContentDescription
@@ -19,7 +21,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
@@ -190,6 +194,23 @@ class HistoryScreenTest : HistoryScreenHarness() {
         compose.onNodeWithText(str(R.string.settings_choose_folder)).assertExists()
         compose.onNodeWithText(str(R.string.banner_backup_off)).performClick()
         assertEquals(1, settings)
+    }
+
+    @Config(qualifiers = "w360dp-h740dp")
+    @Test fun onASmallPhoneTheBackupsOffBannerIsOneLineWithRoomBeforeItsAction() {
+        insert("a") { copy(coffeeName = "Harbor Fog") }
+        runBlocking {
+            backupPrefs.setFolder("content://backups/tree")
+            backupPrefs.folderUnusable("content://backups/tree", BackupOff.FOLDER_GONE)
+        }
+        show(vm())
+        waitForText(str(R.string.banner_backup_off))
+        val lines = mutableListOf<TextLayoutResult>()
+        val said = compose.onNodeWithText(str(R.string.banner_backup_off), useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(lines) }.getBoundsInRoot()
+        val action = compose.onNodeWithText(str(R.string.settings_choose_folder), useUnmergedTree = true).getBoundsInRoot()
+        assertEquals(1, lines.single().lineCount)
+        assertTrue("only ${action.left - said.right} between them", action.left - said.right >= 16.dp)
     }
 
     @Test fun choosingAFolderAgainTakesTheBackupsOffBannerAway() {
