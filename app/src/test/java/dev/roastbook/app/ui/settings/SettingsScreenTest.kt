@@ -193,7 +193,7 @@ class SettingsScreenTest {
         text(R.string.settings_daily_backup_needs_folder).assertExists()
         text(R.string.settings_back_up_now).assertIsNotEnabled()
         assertTrue(gone(plural(R.plurals.settings_backup_keeps, dev.roastbook.app.data.backup.BackupState.DEFAULT_KEEP)))
-        assertTrue(gone(str(R.string.settings_last_backup_failed, str(R.string.error_backup_io))))
+        assertTrue(gone(str(R.string.settings_backup_failing_daily)))
         assertTrue(gone(str(R.string.settings_backup_failed, str(R.string.error_backup_io))))
     }
 
@@ -203,16 +203,19 @@ class SettingsScreenTest {
         assertBackupsOffSays(R.string.settings_backup_off_gone)
     }
 
-    @Test fun aGrantedFolderThatCantBeReadStaysChosenUntilABackupToItFails() {
+    @Test fun aStorageAppThatDoesNotAnswerKeepsTheFolderEvenWhenABackupToItFails() {
         show()
         text(R.string.settings_choose_folder).performScrollTo().performClick()
         answerPicker(SettingsRig.TREE)
         // Opening Settings with the storage app silent says so and keeps backups on...
         waitForText(str(R.string.settings_backup_folder_unnamed))
         assertTrue(gone(str(R.string.settings_backup_off_gone)))
-        // ...and a backup that then fails turns them off, saying why.
-        text(R.string.settings_back_up_now).performScrollTo().performClick()
-        assertBackupsOffSays(R.string.settings_backup_off_gone)
+        // ...and so does a backup that then fails: it says so, and the folder stays for the next try.
+        tapWhenEnabled(R.string.settings_back_up_now)
+        waitForText(str(R.string.settings_backup_failed, str(R.string.error_backup_io)))
+        text(R.string.settings_backup_folder_unnamed).assertExists()
+        text(R.string.settings_daily_backup).assertIsOn()
+        assertTrue(gone(str(R.string.settings_backup_off_gone)))
     }
 
     @Test fun aFolderThatRefusesTheFileTurnsBackupsOffAndChoosingAnotherTurnsThemOn() {
@@ -258,26 +261,47 @@ class SettingsScreenTest {
         )
     }
 
-    @Test fun aScheduledBackupThatFailedIsShownUntilTheNextSuccessAndKeepsBackupsOn() {
+    /** What daily runs left in the settings before the ViewModel starts: a last backup [days] ago, and failures since. */
+    private fun failedSince(days: Int, error: String) {
         FolderDocumentsProvider.install(java.io.File(rig.scratch, "Coffee backups"))
-        // Stored before the ViewModel starts, as a daily run would have left it.
         context.contentResolver.takePersistableUriPermission(FolderDocumentsProvider.TREE, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        runBlocking { rig.backupPrefs.setFolder(FolderDocumentsProvider.TREE.toString()); rig.backupPrefs.recordError("offline") }
+        runBlocking {
+            rig.backupPrefs.setFolder(FolderDocumentsProvider.TREE.toString())
+            rig.backupPrefs.recordSuccess(System.currentTimeMillis() - days * DateUtils.DAY_IN_MILLIS, "roastbook-old.zip", 2048, 1)
+            rig.backupPrefs.recordError(error)
+        }
+    }
+
+    @Test fun aFailureInTheLastDaysSaysNothing() {
+        failedSince(days = 2, "offline")
         show()
-        waitForText(str(R.string.settings_last_backup_failed, str(R.string.error_backup_io)))
+        waitForText("Coffee backups")
+        text(R.string.settings_daily_backup).assertIsOn()
+        assertTrue(gone(str(R.string.settings_backup_failing_daily)))
+    }
+
+    @Test fun failuresThatGoOnForDaysAreShownUntilTheNextSuccessAndKeepBackupsOn() {
+        failedSince(days = 3, "offline")
+        show()
+        waitForText(str(R.string.settings_backup_failing_daily))
         text(R.string.settings_daily_backup).assertIsOn()
         assertTrue(gone(str(R.string.settings_backup_off_gone)))
         runBlocking { rig.backupPrefs.recordSuccess(System.currentTimeMillis(), "roastbook-test.zip", 10, 1) }
-        eventually { gone(str(R.string.settings_last_backup_failed, str(R.string.error_backup_io))) }
+        eventually { gone(str(R.string.settings_backup_failing_daily)) }
     }
 
-    @Test fun aBackupThatRanOutOfSpaceSaysSoInsteadOfBlamingTheConnection() {
-        FolderDocumentsProvider.install(java.io.File(rig.scratch, "Coffee backups"))
-        context.contentResolver.takePersistableUriPermission(FolderDocumentsProvider.TREE, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        runBlocking { rig.backupPrefs.setFolder(FolderDocumentsProvider.TREE.toString()); rig.backupPrefs.recordError(NO_SPACE_ERROR + "ENOSPC") }
+    @Test fun aBackupThatRanOutOfSpaceSaysSoInsteadOfBlamingTheStorageApp() {
+        failedSince(days = 5, NO_SPACE_ERROR + "ENOSPC")
         show()
-        waitForText(str(R.string.settings_last_backup_failed, str(R.string.error_backup_full)))
-        assertTrue(gone(str(R.string.settings_last_backup_failed, str(R.string.error_backup_io))))
+        waitForText(str(R.string.settings_backup_failing_full_daily))
+        assertTrue(gone(str(R.string.settings_backup_failing_daily)))
+    }
+
+    @Test fun withDailyBackupOffTheNoteDoesNotPromiseAnotherTry() {
+        failedSince(days = 5, "offline")
+        runBlocking { rig.backupPrefs.setScheduled(false) }
+        show()
+        waitForText(str(R.string.settings_backup_failing))
     }
 
     @Test fun backUpNowShowsProgressThenTheFailureWhenTheFolderIsUnreachable() {

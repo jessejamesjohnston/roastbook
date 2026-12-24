@@ -45,11 +45,18 @@ fun isOutOfSpace(t: Throwable): Boolean = generateSequence(t) { it.cause }.any {
         c.message?.let { "ENOSPC" in it || "No space left" in it } == true
 }
 
-/** A backup that did not land. Nothing usable was left in the folder. */
-open class BackupError(message: String) : Exception(message)
+/** A backup that did not land. Nothing usable was left in the folder, except after [BackupUnconfirmed]. */
+open class BackupError(message: String, cause: Throwable? = null) : Exception(message, cause)
 
-/** The folder's storage app would not give the file its final name; trying the same folder again won't help. */
-class BackupFolderRefused(finalName: String) : BackupError("the backup folder refused to name the file $finalName")
+/**
+ * The storage app took the rename and still reports the old name. The finished backup may show up
+ * under its name later, so it is not deleted, and it doesn't count as a backup until it does.
+ */
+class BackupUnconfirmed(finalName: String) : BackupError("the folder doesn't show the finished backup as $finalName yet")
+
+/** The folder's storage app can't give a backup file its final name; trying the same folder again won't help. */
+class BackupFolderRefused(finalName: String, cause: Throwable? = null) :
+    BackupError("the backup folder can't name a file $finalName", cause)
 
 /** Why a restore refused an archive. Each is raised before any row or photo on the phone changes. */
 sealed class RestoreError(message: String) : Exception(message) {

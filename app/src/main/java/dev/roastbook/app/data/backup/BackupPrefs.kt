@@ -20,6 +20,7 @@ data class BackupState(
     val lastBackupName: String? = null,
     val lastBackupBytes: Long? = null,
     val lastBackupCoffees: Int? = null,
+    /** Why the last try failed, until a backup succeeds. Shown once it matters (see [BackupNudge.failingForDays]). */
     val lastError: String? = null,
     val keepCount: Int = DEFAULT_KEEP,
     /** Daily backup. Never on without a folder (see [BackupPrefs.state]). */
@@ -33,9 +34,9 @@ data class BackupState(
 
 /** Why Roastbook forgot the chosen folder and turned backups off. */
 enum class BackupOff {
-    /** The grant is gone, or the folder can't be read (deleted, or its storage app is unavailable). */
+    /** The grant is gone, or the folder was deleted. */
     FOLDER_GONE,
-    /** The folder's storage app would not give a backup file its final name. */
+    /** The folder's storage app can't give a backup file its final name. */
     FOLDER_REFUSED,
 }
 
@@ -92,7 +93,7 @@ class BackupPrefs @Inject constructor(private val store: DataStore<Preferences>)
     }
 
     /**
-     * Forgets [uri] because it can no longer take backups, and says why. Like clearing the folder, this
+     * Forgets [uri] because it can never take a backup again, and says why. Like clearing the folder, this
      * switches daily backup off. Nothing happens if the chosen folder is no longer [uri] (the person
      * picked another while the check ran).
      */

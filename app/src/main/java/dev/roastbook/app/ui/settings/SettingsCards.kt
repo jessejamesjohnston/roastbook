@@ -55,6 +55,7 @@ import dev.roastbook.app.R
 import dev.roastbook.app.ui.components.ChoiceChip
 import dev.roastbook.app.ui.components.ChoiceChipDefaults
 import dev.roastbook.app.util.englishPlural
+import dev.roastbook.app.data.backup.BackupNudge
 import dev.roastbook.app.data.backup.BackupOff
 import dev.roastbook.app.data.backup.NO_SPACE_ERROR
 import dev.roastbook.app.data.prefs.UserSettings
@@ -98,7 +99,7 @@ internal fun BackupCard(vm: SettingsViewModel) {
                 Text(stringResource(if (state.folderUri == null) R.string.settings_choose_folder else R.string.settings_change_folder))
             }
         }
-        // The folder stopped working and Roastbook forgot it: say plainly that nothing is being backed up.
+        // The folder is gone or refuses backups, and Roastbook forgot it: say plainly that nothing is being backed up.
         state.off?.let { off ->
             Spacer(Modifier.height(8.dp))
             Text(
@@ -122,13 +123,19 @@ internal fun BackupCard(vm: SettingsViewModel) {
             ),
             style = MaterialTheme.typography.bodyMedium,
         )
-        // A failure that may pass (the folder is still usable) stays up until the next success;
-        // while a result from Back up now is showing, that result says it instead.
-        state.lastError?.takeIf { ui.message == null }?.let { error ->
-            val reason = if (error.startsWith(NO_SPACE_ERROR)) R.string.error_backup_full else R.string.error_backup_io
+        // Tries that keep failing, in the quiet color: the folder is kept and nothing is lost. While a
+        // result from Back up now is showing, that result says it instead.
+        if (ui.message == null && BackupNudge.failingForDays(state, System.currentTimeMillis())) {
+            val full = state.lastError?.startsWith(NO_SPACE_ERROR) == true
+            val note = when {
+                full && state.scheduled -> R.string.settings_backup_failing_full_daily
+                full -> R.string.settings_backup_failing_full
+                state.scheduled -> R.string.settings_backup_failing_daily
+                else -> R.string.settings_backup_failing
+            }
             Text(
-                stringResource(R.string.settings_last_backup_failed, stringResource(reason)),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+                stringResource(note),
+                style = MaterialTheme.typography.bodySmall, color = muted,
             )
         }
         // Rotation happens in a folder; with none chosen there is nothing to keep.

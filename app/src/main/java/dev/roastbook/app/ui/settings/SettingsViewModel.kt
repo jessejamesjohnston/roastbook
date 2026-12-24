@@ -186,10 +186,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { prefs.state.collect { s -> refreshFolder(s) } }
     }
 
-    /** Names the picked folder; one that can no longer be used is forgotten instead, and the next state says why. */
+    /** Names the picked folder; one whose grant is gone is forgotten instead, and the next state says why. */
     private suspend fun refreshFolder(s: BackupState) {
         val uri = s.folderUri
-        // A folder whose storage app can't name it right now stays chosen; a backup that fails decides.
+        // A folder whose storage app can't name it right now stays chosen: it answers again later.
         val name = if (uri != null && backups.checkGrant(uri)) {
             backups.sinkFor(s)?.displayName() ?: context.getString(R.string.settings_backup_folder_unnamed)
         } else null

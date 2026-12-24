@@ -4,6 +4,21 @@ All notable changes to Roastbook are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the app's
 `versionName`. Versions 0.2.0 to 0.3.5 were private test builds and were not published.
 
+## [0.5.1] - Unreleased
+
+### Fixed
+
+- A backup that fails for a passing reason (Drive is offline or busy, its app is being updated, the
+  storage is full) no longer turns backups off. Roastbook keeps the folder and tries again: twice
+  the same day, then every day. One failed save used to be enough to forget the folder for good.
+  Backups now turn off only when Android no longer lets Roastbook use the folder, when Android
+  reports that the folder was deleted from the device's own storage, or when its storage app can't
+  name the files as Roastbook needs.
+- Settings mentions a failed backup only once the last good one is three days old, or if there has
+  never been one. It used to say so in red after one failed night.
+- Unfinished files over a day old that failed backups left in the folder are deleted after the next
+  good backup.
+
 ## [0.5.0] - 2026-12-23
 
 ### Added

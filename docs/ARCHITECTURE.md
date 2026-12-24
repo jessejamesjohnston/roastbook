@@ -222,13 +222,18 @@ on the next foreground up to three times.
   only when complete (when a provider uploads is up to the provider). Keeps
   the newest seven. A daily WorkManager job runs it while a folder is set.
   Every archive is checked against the restore's limits before rotation.
-  A folder that can no longer take backups is forgotten, which turns
+  A folder that can never take a backup again is forgotten, which turns
   backups off; Settings and the History banner say so until a folder is
-  chosen. Access gone is checked up front (Settings opening, the daily run
-  starting). A folder that can't be read, or whose provider refuses the
-  final name, is judged only after a backup to it fails: a provider that
-  is briefly silent (mid-update) must not switch backups off. Any other failure keeps the folder and is shown as the last
-  backup's failure until the next success.
+  chosen. That takes proof: the grant is gone (checked when Settings opens
+  and a daily run starts), the folder was deleted from the device's own
+  storage, or its provider has no renaming or changes the names it is given.
+  A provider that doesn't answer proves nothing: it may be offline or being
+  updated, and a deleted folder looks the same. So every other failure keeps
+  the folder: the run is tried twice more, half an hour and an hour later
+  (30 and 60 seconds for a job that 0.5.0 or older armed, which stays armed),
+  and again the next day. Settings mentions it
+  once the last good backup is three days old. The next good backup also
+  deletes temp files over a day old that failed ones left in the folder.
 - **Restore** verifies every hash and size, refuses paths outside
   `photos/<uuid>/<uuid>[.square|.thumb].jpg`, refuses a newer schema, opens
   the staged database through Room so older backups migrate, replaces rows

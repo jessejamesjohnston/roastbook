@@ -29,6 +29,14 @@ class BackupNudgeTest {
         assertEquals(BackupNudge.Stale(5), BackupNudge.compute(BackupState(folderUri = "content://x", lastBackupAt = now - 5 * day - 1), 2, now))
     }
 
+    @Test fun failedTriesAreWorthSayingOnlyOnceTheyHaveGoneOnForDays() {
+        val failing = BackupState(folderUri = "content://x", lastError = "offline")
+        fun after(days: Int) = BackupNudge.failingForDays(failing.copy(lastBackupAt = now - days * day), now)
+        assertEquals(listOf(false, false, false, true, true), (0..4).map(::after))
+        assertEquals("a folder that never took a backup has nothing to fall back on", true, BackupNudge.failingForDays(failing, now))
+        assertEquals("nothing failed", false, BackupNudge.failingForDays(BackupState(folderUri = "content://x", lastBackupAt = now - 9 * day), now))
+    }
+
     @Test fun backupsTurnedOffOutrankEveryOtherBanner() {
         val off = BackupState(off = BackupOff.FOLDER_GONE)
         assertEquals(BackupNudge.Off, BackupNudge.compute(off, 1, now))

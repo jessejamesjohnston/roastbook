@@ -5,6 +5,7 @@ import androidx.work.ListenableWorker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import androidx.work.testing.TestListenableWorkerBuilder
+import dev.roastbook.app.data.backup.DirectoryDocumentsProvider.Trouble
 import dev.roastbook.app.testutil.TestGraph
 import java.io.File
 import java.util.UUID
@@ -19,6 +20,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -80,19 +82,28 @@ class SafSinkTest {
         assertFalse(folder.list()!!.contains("d.zip.tmp.bin"))
     }
 
-    @Test fun aRefusedRenameIsAFailedBackupAndLeavesTheTempFile() {
-        DirectoryDocumentsProvider.refuseRename = true
+    @Test fun aRenameThatFailsThisTimeLeavesTheTempFile() {
+        DirectoryDocumentsProvider.trouble = Trouble.BUSY
         write("e.zip.tmp", "zip")
         assertFalse(sink.finish("e.zip.tmp", "e.zip"))
         assertEquals(listOf("e.zip.tmp"), folder.list()!!.toList())
     }
 
+    @Test fun aProviderThatCannotRenameOrChangesTheNameRefusesTheFolderForGood() {
+        DirectoryDocumentsProvider.refuseRename = true
+        write("h.zip.tmp", "zip")
+        assertThrows(BackupFolderRefused::class.java) { sink.finish("h.zip.tmp", "h.zip") }
+        DirectoryDocumentsProvider.refuseRename = false
+        DirectoryDocumentsProvider.renameAddsExtension = true
+        assertThrows(BackupFolderRefused::class.java) { sink.finish("h.zip.tmp", "h.zip") }
+    }
+
     /**
-     * A provider that refuses the rename and cannot report our document's name. Another
+     * A provider that fails the rename and cannot report our document's name. Another
      * file under the final name (synced from another phone) is not our backup, so it proves nothing.
      */
     @Test fun anUnrelatedFileUnderTheFinalNameIsNoProofOfARename() {
-        DirectoryDocumentsProvider.refuseRename = true
+        DirectoryDocumentsProvider.trouble = Trouble.BUSY
         DirectoryDocumentsProvider.nameless += "g.zip.tmp"
         File(folder, "g.zip").writeText("synced from another phone")
         write("g.zip.tmp", "zip")
@@ -130,14 +141,45 @@ class SafSinkTest {
         prefs to BackupManager(g.context, g.db, g.photos, prefs)
     }
 
-    @Test fun aBackupToAFolderDeletedSinceItWasPickedTurnsBackupsOff() = runBlocking {
-        val (prefs, backups) = pickedFolder()
+    /** Makes the picked folder one that Android's own provider for storage serves, and backs up to it as [change] left it. */
+    private fun backUpToDeviceStorage(rootId: String, change: () -> Unit): BackupState = runBlocking {
         folder.deleteRecursively()
-        assertTrue(runCatching { backups.backupNow(sink) }.isFailure)
-        val s = prefs.current()
+        val tree = DirectoryDocumentsProvider.install(folder, "com.android.externalstorage.documents", rootId)
+        val (prefs, backups) = pickedFolder()
+        change()
+        assertTrue(runCatching { backups.backupNow(SafSink(g.context, tree)) }.isFailure)
+        prefs.current()
+    }
+
+    @Test fun aDeletedFolderOnTheDeviceItselfTurnsBackupsOff() {
+        val s = backUpToDeviceStorage("primary:Coffee") { folder.deleteRecursively() }
         assertNull(s.folderUri)
         assertFalse(s.scheduled)
         assertEquals(BackupOff.FOLDER_GONE, s.off)
+    }
+
+    @Test fun aFolderOnTheDeviceItselfThatIsStillThereIsKept() {
+        for (trouble in Trouble.entries - Trouble.SILENT) {
+            val s = backUpToDeviceStorage("primary:Coffee") { DirectoryDocumentsProvider.trouble = trouble }
+            assertNull("$trouble", s.off)
+            assertEquals("$trouble", DirectoryDocumentsProvider.treeUri.toString(), s.folderUri)
+        }
+    }
+
+    @Test fun aFolderOnACardThatWasTakenOutIsKept() {
+        val s = backUpToDeviceStorage("1A2B-3C4D:Coffee") { folder.deleteRecursively() }
+        assertNull(s.off)
+        assertEquals(DirectoryDocumentsProvider.treeUri.toString(), s.folderUri)
+        assertTrue(s.scheduled)
+    }
+
+    @Test fun everythingMissingFromTheDeviceStorageAtOnceIsNoDeletedFolder() {
+        val s = backUpToDeviceStorage("primary:Coffee") {
+            folder.deleteRecursively()
+            org.robolectric.shadows.ShadowEnvironment.setExternalStorageDirectory(File(g.context.cacheDir, "not-there").toPath())
+        }
+        assertNull(s.off)
+        assertEquals(DirectoryDocumentsProvider.treeUri.toString(), s.folderUri)
     }
 
     @Test fun aBackupWhoseFileNameTheFolderRefusesTurnsBackupsOff() = runBlocking {
@@ -153,7 +195,7 @@ class SafSinkTest {
 
     @Test fun aBackupThatFailsInAFolderStillUsableKeepsItAndRecordsTheError() = runBlocking {
         val (prefs, backups) = pickedFolder()
-        DirectoryDocumentsProvider.failWrites = true
+        DirectoryDocumentsProvider.trouble = Trouble.OFFLINE
         assertTrue(runCatching { backups.backupNow(sink) }.isFailure)
         val s = prefs.current()
         assertEquals(DirectoryDocumentsProvider.treeUri.toString(), s.folderUri)

@@ -287,9 +287,8 @@ class SettingsViewModelTest {
         assertBackupsOff(BackupOff.FOLDER_GONE)
     }
 
-    @Test fun aGrantedFolderWhoseNameCantBeReadStaysChosenUntilABackupToItFails() {
-        // Granted, but no installed storage app answers for it right now (a deleted folder, or an app
-        // mid-update). Opening Settings alone must not turn backups off: only a backup that fails does.
+    @Test fun aGrantedFolderWhoseNameCantBeReadStaysChosenEvenAfterABackupToItFails() {
+        // Granted, but no installed storage app answers for it right now, as while Drive is updated.
         collectState()
         vm.folderPicked(SettingsRig.TREE)
         rig.waitFor { vm.state.value.folderUri != null }
@@ -299,15 +298,19 @@ class SettingsViewModelTest {
         assertTrue(prefs().scheduled)
 
         vm.backUpNow()
-        rig.waitFor { prefs().off != null }
-        assertBackupsOff(BackupOff.FOLDER_GONE)
+        rig.waitFor { vm.ui.value.message != null }
+        assertEquals(
+            BackupUi.Message(R.string.settings_backup_failed, listOf(rig.context.getString(R.string.error_backup_io)), isError = true),
+            vm.ui.value.message,
+        )
+        assertNull(prefs().off)
+        assertTrue(prefs().scheduled)
+        assertEquals(SettingsRig.TREE.toString(), prefs().folderUri)
     }
 
     @Test fun choosingAFolderAfterBackupsWentOffTurnsThemBackOn() {
+        runBlocking { rig.backupPrefs.setFolder(SettingsRig.TREE.toString()) } // never granted
         collectState()
-        vm.folderPicked(SettingsRig.TREE)
-        rig.waitFor { vm.state.value.folderUri != null }
-        vm.backUpNow()
         rig.waitFor { prefs().off != null }
         pickUsableFolder()
         assertNull(prefs().off)

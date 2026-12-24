@@ -3,6 +3,7 @@ package dev.roastbook.app.data.backup
 import android.content.Context
 import android.util.Log
 import androidx.hilt.work.HiltWorker
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -29,6 +30,8 @@ class BackupScheduler @Inject constructor(@ApplicationContext private val contex
         if (state.folderUri != null && state.scheduled) {
             val request = PeriodicWorkRequestBuilder<BackupWorker>(24, TimeUnit.HOURS, 4, TimeUnit.HOURS)
                 .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(true).build())
+                // Half an hour, then an hour: long enough for a storage app to come back from an update or a dead spot.
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.MINUTES)
                 .build()
             wm.enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
         } else {
@@ -40,9 +43,9 @@ class BackupScheduler @Inject constructor(@ApplicationContext private val contex
 }
 
 /**
- * The daily backup run that [BackupScheduler] arms. Does nothing if no folder is set, forgets
- * a folder whose grant is gone, and retries a failed backup up to twice unless the failure already
- * made the app forget the folder.
+ * The daily backup run that [BackupScheduler] arms. Does nothing if no folder is set, and forgets a
+ * folder whose grant is gone. A failed backup is tried again up to twice, then the next day, unless
+ * the failure showed that the folder is gone or refuses backups for good.
  */
 @HiltWorker
 class BackupWorker @AssistedInject constructor(
@@ -55,7 +58,7 @@ class BackupWorker @AssistedInject constructor(
         val state = prefs.current()
         val sink = backups.sinkFor(state) ?: return Result.success() // folder cleared since scheduling; the next sync() cancels us
         // A folder whose grant is gone is forgotten here, which turns daily backup off; nothing to retry.
-        // Anything else is decided by the attempt itself (backupNow forgets a folder that then fails).
+        // Anything else is decided by the attempt itself (see BackupManager.backupNow).
         if (state.folderUri != null && !backups.checkGrant(state.folderUri)) return Result.failure()
         return try {
             backups.backupNow(sink, "scheduled")

@@ -48,15 +48,9 @@ class BackupManager @Inject constructor(
         return context.contentResolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission && it.isWritePermission }
     }
 
-    /** True when the picked folder can still take backups: granted, and its name can be read (a deleted folder's can't). */
-    fun folderUsable(uriString: String): Boolean =
-        folderStillGranted(uriString) && SafSink(context, uriString.toUri()).displayName() != null
-
     /**
-     * Forgets the picked folder once its grant is gone, which turns backups off and records why. Used
-     * where no backup has failed (Settings opening, the daily run starting): a storage app that can't
-     * name the folder right now (mid-update, say) is not proof the folder is gone, so only a backup
-     * that then fails ([checkFolder], from [backupNow]) turns backups off for that.
+     * Forgets the picked folder once its grant is gone, which turns backups off and records why.
+     * Returns whether the folder is still granted.
      */
     suspend fun checkGrant(uriString: String): Boolean {
         if (folderStillGranted(uriString)) return true
@@ -65,38 +59,34 @@ class BackupManager @Inject constructor(
     }
 
     /**
-     * After a failed backup: forgets the picked folder when it can no longer take backups, which turns
-     * them off and records why (see [BackupPrefs.folderUnusable]). Returns whether it is still usable.
+     * After a failed backup: whether [folder] is gone for good, for certain (no grant, or deleted). A
+     * storage app that doesn't answer is no proof: Drive does that while it is offline, busy or being
+     * updated, and answers again later.
      */
-    suspend fun checkFolder(uriString: String): Boolean {
-        if (folderUsable(uriString)) return true
-        prefs.folderUnusable(uriString, BackupOff.FOLDER_GONE)
-        return false
-    }
-
+    private fun isGoneForGood(folder: String): Boolean =
+        !folderStillGranted(folder) || SafSink(context, folder.toUri()).isDeleted()
 
     // ---------- backup ----------
 
     /**
-     * Writes a new archive into [sink] and rotates older ones out. On failure, a folder that can no
-     * longer take backups is forgotten; any other error is recorded for Settings and rethrown.
+     * Writes a new archive into [sink] and rotates older ones out. A failure is rethrown. It also
+     * turns backups off if the folder is gone or refuses backups for good; any other is recorded for
+     * Settings, and the folder is kept for the next try.
      */
     suspend fun backupNow(sink: BackupSink, reason: String = "manual", now: Long = System.currentTimeMillis()): BackupSummary = lock.withLock {
         withContext(Dispatchers.IO + NonCancellable) {
             try {
                 val summary = writer.writeZip(sink, now)
                 writer.rotate(sink, prefs.current().keepCount, summary.name)
+                writer.clearLeftovers(sink, now)
                 prefs.recordSuccess(summary.at, summary.name, summary.bytes, summary.coffees)
                 Log.i(TAG, "backup ($reason): ${summary.name}, ${summary.bytes} bytes, ${summary.coffees} coffees")
                 summary
             } catch (e: Exception) {
-                // A folder that can't take backups at all is forgotten, so nothing claims they still run.
-                // Any other failure (a cloud folder offline, a full disk) may pass: keep the folder and
-                // record the error, which Settings shows until the next success.
                 val folder = sink.folderUri
                 when {
                     folder != null && e is BackupFolderRefused -> prefs.folderUnusable(folder, BackupOff.FOLDER_REFUSED)
-                    folder != null && !checkFolder(folder) -> Unit
+                    folder != null && isGoneForGood(folder) -> prefs.folderUnusable(folder, BackupOff.FOLDER_GONE)
                     else -> prefs.recordError((if (isOutOfSpace(e)) NO_SPACE_ERROR else "") + (e.message ?: e::class.simpleName ?: "failed"))
                 }
                 Log.w(TAG, "backup ($reason) failed", e)

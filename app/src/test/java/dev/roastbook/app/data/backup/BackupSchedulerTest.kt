@@ -71,6 +71,14 @@ class BackupSchedulerTest {
         assertTrue(info.constraints.requiresBatteryNotLow())
     }
 
+    @Test fun aFailedRunWaitsHalfAnHourThenAnHour() {
+        WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        BackupScheduler(context).sync(BackupState(folderUri = unreachableTree, scheduled = true))
+        val spec = androidx.work.impl.WorkManagerImpl.getInstance(context).workDatabase.workSpecDao().getWorkSpec(dailyWork().single().id.toString())!!
+        assertEquals(androidx.work.BackoffPolicy.EXPONENTIAL, spec.backoffPolicy)
+        assertEquals(TimeUnit.MINUTES.toMillis(30), spec.backoffDelayDuration)
+    }
+
     @Test fun syncingAgainKeepsTheArmedJob() {
         WorkManagerTestInitHelper.initializeTestWorkManager(context)
         val scheduler = BackupScheduler(context)
@@ -122,12 +130,54 @@ class BackupSchedulerTest {
         assertBackupsOff(BackupOff.FOLDER_GONE)
     }
 
-    @Test fun aRunToAGrantedFolderThatCantBeReadTurnsBackupsOff() = runBlocking {
+    private fun assertKeptForTheNextTry(what: String, folder: String) = runBlocking {
+        val s = prefs.current()
+        assertEquals("$what: the folder is kept", folder, s.folderUri)
+        assertTrue("$what: daily backup stays on", s.scheduled)
+        assertNull(what, s.off)
+        assertTrue("$what: the failure is recorded", s.lastError != null)
+    }
+
+    @Test fun whateverPassesKeepsTheFolderHoweverOftenItFailsAndTheNextRunBacksUp() = runBlocking {
+        for (trouble in DirectoryDocumentsProvider.Trouble.entries) {
+            val tree = usableFolder()
+            DirectoryDocumentsProvider.trouble = trouble
+            repeat(10) { day ->
+                assertEquals("$trouble, day $day", ListenableWorker.Result.retry(), worker(attempt = 0).doWork())
+                assertEquals("$trouble, day $day", ListenableWorker.Result.retry(), worker(attempt = 1).doWork())
+                assertEquals("$trouble, day $day", ListenableWorker.Result.failure(), worker(attempt = 2).doWork())
+            }
+            assertKeptForTheNextTry("$trouble", tree)
+
+            DirectoryDocumentsProvider.trouble = null
+            assertEquals("$trouble, over", ListenableWorker.Result.success(), worker().doWork())
+            assertNull("$trouble, over", prefs.current().lastError)
+        }
+    }
+
+    @Test fun aFinishedBackupThatDoesNotShowItsNameYetIsNotDeleted() = runBlocking {
+        usableFolder()
+        DirectoryDocumentsProvider.trouble = DirectoryDocumentsProvider.Trouble.SLOW_TO_SHOW
+        assertEquals(ListenableWorker.Result.retry(), worker().doWork())
+        assertNull("not counted as a backup until it shows", prefs.current().lastBackupAt)
+        val zip = DirectoryDocumentsProvider.dir.listFiles()!!.single()
+        assertTrue(zip.name, BackupManager.OUR_ZIP.matches(zip.name))
+        assertTrue("complete", backups.inspect { zip.inputStream() }.manifest.files.isNotEmpty())
+    }
+
+    @Test fun aStorageAppThatIsMissingForAMomentKeepsTheFolder() = runBlocking {
         prefs.setFolder(unreachableTree)
         grant(unreachableTree)
-        assertTrue(backups.folderStillGranted(unreachableTree))
-        assertEquals(ListenableWorker.Result.failure(), worker().doWork())
-        assertBackupsOff(BackupOff.FOLDER_GONE)
+        assertEquals(ListenableWorker.Result.retry(), worker().doWork())
+        assertKeptForTheNextTry("no provider", unreachableTree)
+    }
+
+    @Test fun aCloudFolderThatIsNotFoundIsKept() = runBlocking {
+        // Deleted, or not synced back yet: the storage app gives the same answer.
+        val tree = usableFolder()
+        DirectoryDocumentsProvider.dir.deleteRecursively()
+        assertEquals(ListenableWorker.Result.retry(), worker().doWork())
+        assertKeptForTheNextTry("not found", tree)
     }
 
     @Test fun aRunWhoseFileNameIsRefusedTurnsBackupsOffWithoutRetrying() = runBlocking {
@@ -137,16 +187,19 @@ class BackupSchedulerTest {
         assertBackupsOff(BackupOff.FOLDER_REFUSED)
     }
 
-    @Test fun aFailedRunToAUsableFolderIsRetriedTwiceThenGivenUpAndKeepsTheFolder() = runBlocking {
-        val tree = usableFolder()
-        DirectoryDocumentsProvider.failWrites = true
-        assertEquals(ListenableWorker.Result.retry(), worker(attempt = 0).doWork())
-        assertEquals(ListenableWorker.Result.retry(), worker(attempt = 1).doWork())
-        assertEquals(ListenableWorker.Result.failure(), worker(attempt = 2).doWork())
-        val s = prefs.current()
-        assertTrue("the failure is shown in Settings", s.lastError != null)
-        assertEquals(tree, s.folderUri)
-        assertTrue(s.scheduled)
-        assertNull(s.off)
+    @Test fun aSuccessfulBackupClearsWhatFailedOnesLeftBehindButNoneFromToday() = runBlocking {
+        usableFolder()
+        val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
+        val dir = DirectoryDocumentsProvider.dir
+        val old = listOf("roastbook-20200101-000000.zip.tmp", "roastbook-20200101-000000-2.zip.tmp", "roastbook-20200102-000000.zip.tmp.bin")
+        val kept = listOf(
+            "roastbook-$stamp-9.zip.tmp", "roastbook-20200101-000000.zip", "notes.zip.tmp",
+            "roastbook-20200101-000000.zip.tmp - keep.zip", "roastbook-20200101-000000.zip.tmp notes.txt", "my roastbook-20200101-000000.zip.tmp",
+        )
+        (old + kept).forEach { File(dir, it).writeText("x") }
+        assertEquals(ListenableWorker.Result.success(), worker().doWork())
+        val left = dir.list()!!.toSet()
+        assertEquals(emptySet<String>(), left intersect old.toSet())
+        assertEquals(kept.toSet(), left intersect kept.toSet())
     }
 }

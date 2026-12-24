@@ -103,7 +103,11 @@
     <string name="settings_last_backup_just_now">just now</string>
     <!-- The time in settings_last_backup, on the day before today and at least a day ago. -->
     <string name="settings_last_backup_yesterday">yesterday</string>
-    <string name="settings_last_backup_failed">Last backup failed: %1$s</string>
+    <!-- Shown under the last backup's line once tries have failed for days; the _daily ones while daily backup is on. -->
+    <string name="settings_backup_failing">Roastbook couldn\'t save to this folder on its last try. Its storage app may be offline or busy, or the folder may have been deleted. If this goes on, choose another folder.</string>
+    <string name="settings_backup_failing_daily">Roastbook couldn\'t save to this folder on its last try. Its storage app may be offline or busy, or the folder may have been deleted. Roastbook tries again every day. If this goes on, choose another folder.</string>
+    <string name="settings_backup_failing_full">There wasn\'t enough free space for the backup on the last try. Free up some space.</string>
+    <string name="settings_backup_failing_full_daily">There wasn\'t enough free space for the backup on the last try. Free up some space. Roastbook tries again every day.</string>
     <plurals name="settings_backup_keeps">
         <item quantity="one">Keeps the newest %1$d backup in the folder</item>
         <item quantity="other">Keeps the newest %1$d backups in the folder</item>

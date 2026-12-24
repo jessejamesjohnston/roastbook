@@ -17,6 +17,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -58,9 +59,9 @@ internal class BackupWriter(
                 ZipOutputStream(counting.buffered()).use { zip -> writeEntries(zip, dbCopy, photoFiles, counts, now) }
                 // A refused rename leaves a file the user's cloud folder will never sync and the next
                 // restore will never offer: that is a failed backup, not a quiet success.
-                if (!sink.finish(tempName, finalName)) throw BackupFolderRefused(finalName)
+                if (!sink.finish(tempName, finalName)) throw BackupError("the backup file was not renamed to $finalName")
             } catch (t: Throwable) {
-                runCatching { sink.delete(tempName) }
+                if (t !is BackupUnconfirmed) runCatching { sink.delete(tempName) }
                 throw t
             }
             return BackupSummary(finalName, written, counts.first, photoFiles.size, now)
@@ -75,7 +76,7 @@ internal class BackupWriter(
      * ordering that decides what gets deleted next.
      */
     private fun nextName(sink: BackupSink, now: Long): String {
-        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date(now))
+        val stamp = stamp(now)
         val highest = sink.list().mapNotNull { key(it.name) }.filter { it.first == stamp }.maxOfOrNull { it.second } ?: 0
         return if (highest == 0) "roastbook-$stamp.zip" else "roastbook-$stamp-${highest + 1}.zip"
     }
@@ -121,6 +122,18 @@ internal class BackupWriter(
     }
 
     /**
+     * Deletes what failed backups left behind: a folder that stops answering mid-backup keeps the
+     * unfinished file, and one more arrives with each try. Only temp files stamped over a day before
+     * [now] go, so a backup that another device is writing to the same folder is left alone.
+     */
+    fun clearLeftovers(sink: BackupSink, now: Long) {
+        val dayAgo = stamp(now - TimeUnit.DAYS.toMillis(1))
+        sink.list().map { it.name }
+            .filter { name -> LEFTOVER.find(name)?.let { it.groupValues[1] < dayAgo } == true }
+            .forEach { sink.delete(it) }
+    }
+
+    /**
      * Oldest beyond [keep] go; only our own zips are touched, and never [justWritten]. Ordering is by
      * the parsed stamp and collision suffix, because by name alone "…-10.zip" sorts under "…-2.zip"
      * and the newest archive of a busy second is the first one deleted.
@@ -133,10 +146,17 @@ internal class BackupWriter(
         others.drop((keep - 1).coerceAtLeast(0)).forEach { sink.delete(it.second) }
     }
 
+    private fun stamp(at: Long): String = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date(at))
+
     /** (stamp, collision suffix) for one of our zips, or null for a file we did not write. */
     private fun key(name: String): Pair<String, Int>? =
         OUR_ZIP.matchEntire(name)?.let { m -> m.groupValues[1] to (m.groupValues[2].toIntOrNull() ?: 1) }
 
     private fun appVersion(): String =
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
+
+    private companion object {
+        /** Exactly a temp file of ours, with or without the extension some storage apps add to it. */
+        val LEFTOVER = Regex("^roastbook-(\\d{8}-\\d{6})(?:-\\d+)?\\.zip\\.tmp(?:\\.bin)?$")
+    }
 }
